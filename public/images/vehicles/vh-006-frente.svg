@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <rect width="640" height="360" fill="#e2e8f0"/>
+  <rect x="36" y="48" width="568" height="264" rx="24" fill="#dc2626"/>
+  <rect x="70" y="150" width="500" height="90" rx="28" fill="#f8fafc"/>
+  <circle cx="180" cy="248" r="28" fill="#0f172a"/>
+  <circle cx="460" cy="248" r="28" fill="#0f172a"/>
+  <text x="320" y="118" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="28" font-weight="700">Ranger XLT</text>
+  <text x="320" y="202" text-anchor="middle" fill="#334155" font-family="Arial, sans-serif" font-size="18">Frente</text>
+</svg>

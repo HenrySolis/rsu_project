@@ -1,0 +1,34 @@
+<?php
+
+use App\Http\Controllers\admin\AdminController;
+use App\Http\Controllers\admin\BrandController;
+use App\Http\Controllers\admin\BrandModelController;
+use App\Http\Controllers\admin\VehicleController;
+use App\Http\Controllers\admin\VehicleTypeController;
+use Illuminate\Support\Facades\Route;
+
+Route::redirect('/', '/admin');
+
+Route::middleware([
+    'auth:sanctum',
+    config('jetstream.auth_session'),
+    'verified',
+])->group(function () {
+    Route::get('/dashboard', function () {
+        return redirect('/admin');
+    })->name('dashboard');
+});
+
+Route::middleware([
+    'auth:sanctum',
+    config('jetstream.auth_session'),
+    'verified',
+])->prefix('admin')->group(function () {
+    Route::get('/', [AdminController::class, 'index'])->name('admin.index');
+    Route::resource('brands', BrandController::class)->names('admin.brands');
+    Route::resource('brandmodels', BrandModelController::class)->names('admin.brandmodels');
+    Route::resource('vehicletypes', VehicleTypeController::class)->names('admin.vehicletypes');
+    Route::post('vehicles/{vehicle}/images', [VehicleController::class, 'storeImages'])->name('admin.vehicles.images.store');
+    Route::delete('vehicles/{vehicle}/images/{image}', [VehicleController::class, 'destroyImage'])->name('admin.vehicles.images.destroy');
+    Route::resource('vehicles', VehicleController::class)->names('admin.vehicles');
+});
