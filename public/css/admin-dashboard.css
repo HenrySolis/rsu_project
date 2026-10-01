@@ -190,6 +190,60 @@
     color: var(--blue);
 }
 
+.rsu-hero-title {
+    min-height: 2.15em;
+}
+
+@media (min-width: 640px) {
+    .rsu-hero-title {
+        min-height: 2.35em;
+    }
+}
+
+.rsu-typing {
+    display: inline;
+    white-space: pre-wrap;
+}
+
+.rsu-typing-cursor {
+    display: inline-block;
+    width: 4px;
+    height: 0.88em;
+    margin-left: 4px;
+    vertical-align: -0.08em;
+    border-radius: 2px;
+    background: var(--blue);
+    opacity: 1;
+    animation: rsu-typing-cursor 0.75s step-end infinite;
+}
+
+.rsu-hero-title .rsu-typing-active .rsu-typing-cursor {
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, .15);
+}
+
+.rsu-typing-active .rsu-typing-cursor {
+    animation: rsu-typing-cursor .85s step-end infinite;
+}
+
+.rsu-typing-done:not(.rsu-typing-last) .rsu-typing-cursor {
+    opacity: 0;
+    animation: none;
+}
+
+.rsu-typing-done.rsu-typing-last .rsu-typing-cursor {
+    animation: rsu-typing-cursor 1s step-end infinite;
+}
+
+@keyframes rsu-typing-cursor {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0;
+    }
+}
+
 .rsu-hero-lead {
     margin: 14px 0 22px;
     color: var(--muted);

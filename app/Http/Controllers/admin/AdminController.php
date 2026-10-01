@@ -23,10 +23,16 @@ class AdminController extends Controller
             default => 'Buenas noches',
         };
 
+        $userName = trim(strtok(auth()->user()->name ?? 'equipo', ' '));
+
         return view('admin.index', [
             'greeting' => $greeting,
+            'greetingTyping' => [
+                ['text' => $greeting.',', 'order' => 0],
+                ['text' => $userName, 'order' => 1, 'emphasis' => true],
+            ],
             'today' => strtoupper($now->locale('es')->isoFormat('dddd D [de] MMMM')),
-            'userName' => trim(strtok(auth()->user()->name ?? 'equipo', ' ')),
+            'userName' => $userName,
             'heroBg' => $this->publicImage('Fondo Bienvendia.png'),
             'vehicleTotal' => Vehicle::count(),
             'stats' => [
