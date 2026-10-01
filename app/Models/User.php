@@ -66,4 +66,14 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    public function adminlte_image()
+    {
+        return $this->profile_photo_url;
+    }
+
+    public function adminlte_desc()
+    {
+        return 'Administrador';
+    }
 }

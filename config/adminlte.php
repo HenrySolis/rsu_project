@@ -77,7 +77,7 @@ return [
     |
     */
 
-    'logo' => '<b>RSU</b>Project    ',
+    'logo' => '<span class="d-inline-block lh-sm"><span class="fw-bold">RSU</span>Project<br><small class="text-secondary fw-normal" style="font-size:11px;">Gestión de Vehículos</small></span>',
     'logo_img' => 'vendor/adminlte/dist/assets/img/AdminLTELogo.png',
     'logo_img_class' => 'brand-image opacity-75 shadow',
     'logo_img_xl' => null,
@@ -170,8 +170,8 @@ return [
     'usermenu_enabled' => true,
     'usermenu_header' => false,
     'usermenu_header_class' => 'bg-primary',
-    'usermenu_image' => false,
-    'usermenu_desc' => false,
+    'usermenu_image' => true,
+    'usermenu_desc' => true,
     'usermenu_profile_url' => false,
 
     /*
@@ -685,7 +685,9 @@ return [
     // are emitted with a matching specificity. For example:
     // 'css_variables_sidebar' => ['--lte-sidebar-bg' => '#1f2d3d'],
 
-    'css_variables_sidebar' => [],
+    'css_variables_sidebar' => [
+        '--lte-sidebar-bg' => '#0f172a',
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -790,14 +792,20 @@ return [
 
         // Sidebar items:
         [
+            'text' => 'Inicio',
+            'url' => 'admin',
+            'icon' => 'bi bi-house-door',
+            'active' => ['admin'],
+        ],
+        [
             'type' => 'sidebar-menu-search',
-            'text' => 'Buscar',
+            'text' => 'Buscar en el catálogo',
         ],
         ['header' => 'GESTIÓN DE VEHÍCULOS'],
         [
             'text' => 'Marcas',
             'route' => 'admin.brands.index',
-            'icon' => 'bi bi-c-circle',
+            'icon' => 'bi bi-tags',
         ],
         [
             'text' => 'Modelos',
@@ -819,59 +827,16 @@ return [
             'url' => 'admin/vehicles',
             'icon' => 'bi bi-truck',
         ],
+        ['header' => 'CONFIGURACIÓN'],
         [
-            'text' => 'multilevel',
-            'icon' => 'bi bi-share',
-            'submenu' => [
-                [
-                    'text' => 'level_one',
-                    'url' => '#',
-                ],
-                [
-                    'text' => 'level_one',
-                    'url' => '#',
-                    'submenu' => [
-                        [
-                            'text' => 'level_two',
-                            'url' => '#',
-                        ],
-                        [
-                            'text' => 'level_two',
-                            'url' => '#',
-                            'submenu' => [
-                                [
-                                    'text' => 'level_three',
-                                    'url' => '#',
-                                ],
-                                [
-                                    'text' => 'level_three',
-                                    'url' => '#',
-                                ],
-                            ],
-                        ],
-                    ],
-                ],
-                [
-                    'text' => 'level_one',
-                    'url' => '#',
-                ],
-            ],
-        ],
-        ['header' => 'labels'],
-        [
-            'text' => 'important',
-            'icon_color' => 'danger',
-            'url' => '#',
+            'text' => 'Usuarios',
+            'url' => 'user/profile',
+            'icon' => 'bi bi-people',
         ],
         [
-            'text' => 'warning',
-            'icon_color' => 'warning',
+            'text' => 'Roles',
             'url' => '#',
-        ],
-        [
-            'text' => 'information',
-            'icon_color' => 'info',
-            'url' => '#',
+            'icon' => 'bi bi-shield-lock',
         ],
     ],
 
@@ -910,6 +875,21 @@ return [
     */
 
     'plugins' => [
+        'RsuShell' => [
+            'active' => true,
+            'files' => [
+                [
+                    'type' => 'css',
+                    'asset' => true,
+                    'location' => 'css/rsu-admin-shell.css',
+                ],
+                [
+                    'type' => 'js',
+                    'asset' => true,
+                    'location' => 'js/rsu-admin-shell.js',
+                ],
+            ],
+        ],
         'Jquery' => [
             'active' => true,
             'files' => [
