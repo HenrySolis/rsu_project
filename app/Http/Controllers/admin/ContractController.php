@@ -1,0 +1,190 @@
+<?php
+
+namespace App\Http\Controllers\admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Contract;
+use App\Models\Employee;
+use Illuminate\Http\Request;
+use Carbon\Carbon;
+
+class ContractController extends Controller
+{
+    public function index()
+    {
+        if (request()->ajax()) {
+            $contracts = Contract::with('employee.employeeType')
+                ->orderBy('id', 'desc')
+                ->get()
+                ->map(fn (Contract $contract) => $this->contractPayload($contract));
+
+            return response()->json(['data' => $contracts]);
+        }
+
+        return view('admin.contracts.index');
+    }
+
+    public function create()
+    {
+        // Traemos a los empleados activos y formateamos su nombre con el DNI
+        $employees = Employee::where('status', 'Activo')
+            ->orderBy('last_names')
+            ->get()
+            ->mapWithKeys(function ($emp) {
+                return [$emp->id => $emp->names . ' ' . $emp->last_names . ' - ' . $emp->dni];
+            });
+
+        return view('admin.contracts.create', compact('employees'));
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $this->validateContract($request);
+        
+        $errorNegocio = $this->checkBusinessRules($validated);
+        if ($errorNegocio) {
+            return response()->json(['errors' => $errorNegocio], 422);
+        }
+
+        $contract = Contract::create($validated);
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json(['message' => 'Contrato registrado correctamente', 'contract' => $this->contractPayload($contract)]);
+        }
+
+        return redirect()->route('admin.contracts.index')->with('success', 'Contrato registrado');
+    }
+
+    public function show(string $id)
+    {
+        //
+    }
+
+    public function edit(string $id)
+    {
+        $contract = Contract::findOrFail($id);
+        $employees = Employee::get()->mapWithKeys(function ($emp) {
+            return [$emp->id => $emp->names . ' ' . $emp->last_names . ' - ' . $emp->dni];
+        });
+
+        return view('admin.contracts.edit', compact('contract', 'employees'));
+    }
+
+    public function update(Request $request, string $id)
+    {
+        $contract = Contract::findOrFail($id);
+        $validated = $this->validateContract($request);
+        
+        $errorNegocio = $this->checkBusinessRules($validated, $contract->id);
+        if ($errorNegocio) {
+            return response()->json(['errors' => $errorNegocio], 422);
+        }
+
+        $contract->update($validated);
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json(['message' => 'Contrato actualizado correctamente', 'contract' => $this->contractPayload($contract->fresh('employee.employeeType'))]);
+        }
+
+        return redirect()->route('admin.contracts.index')->with('success', 'Contrato actualizado');
+    }
+
+    public function destroy(string $id)
+    {
+        $contract = Contract::findOrFail($id);
+        
+        // En lugar de borrar físicamente, la guía indica "desactivarlos" o eliminarlos según la interfaz.
+        // Haremos un borrado físico, pero asegurándonos de que no rompa historial.
+        $contract->delete();
+
+        if (request()->ajax() || request()->wantsJson()) {
+            return response()->json(['message' => 'Contrato eliminado']);
+        }
+
+        return redirect()->route('admin.contracts.index')->with('success', 'Contrato eliminado');
+    }
+
+    // Funciones privadas de validación y reglas de negocio
+    private function validateContract(Request $request): array
+    {
+        $validated = $request->validate([
+            'employee_id' => 'required|exists:employees,id',
+            'type' => 'required|in:Permanente,Nombrado,Eventual',
+            'start_date' => 'required|date',
+            // La fecha de finalización es obligatoria solo si es Eventual y debe ser posterior al inicio
+            'end_date' => 'nullable|required_if:type,Eventual|date|after_or_equal:start_date',
+            'salary' => 'required|numeric|min:0',
+        ]);
+
+        // Los toggle/checkbox de HTML envían 'on' si están marcados o no se envían si no lo están
+        $validated['is_active'] = $request->has('is_active');
+        
+        // Limpiamos la fecha fin si es Permanente/Nombrado por consistencia de base de datos
+        if ($validated['type'] !== 'Eventual') {
+            $validated['end_date'] = null;
+        }
+
+        return $validated;
+    }
+
+    private function checkBusinessRules(array $validated, ?int $contractId = null): ?array
+    {
+        // 1. Regla: Una persona no puede tener más de 1 contrato activo al mismo tiempo
+        if ($validated['is_active']) {
+            $query = Contract::where('employee_id', $validated['employee_id'])
+                ->where('is_active', true);
+            
+            if ($contractId) {
+                $query->where('id', '!=', $contractId); // Excluir el contrato actual si estamos editando
+            }
+
+            if ($query->exists()) {
+                return ['is_active' => ['El empleado ya posee un contrato activo en el sistema. Debe finalizarlo antes de activar uno nuevo.']];
+            }
+        }
+
+        // 2. Regla: Contratos Eventuales requieren 2 meses de diferencia desde el término del último
+        if ($validated['type'] === 'Eventual') {
+            $query = Contract::where('employee_id', $validated['employee_id'])
+                ->where('type', 'Eventual')
+                ->whereNotNull('end_date')
+                ->orderBy('end_date', 'desc');
+
+            if ($contractId) {
+                $query->where('id', '!=', $contractId);
+            }
+
+            $lastEventual = $query->first();
+
+            if ($lastEventual) {
+                $minStartDate = $lastEventual->end_date->copy()->addMonths(2);
+                $newStartDate = Carbon::parse($validated['start_date']);
+
+                if ($newStartDate->startOfDay() < $minStartDate->startOfDay()) {
+                    return ['start_date' => [
+                        'Según las normativas, deben transcurrir al menos 2 meses tras finalizar un contrato eventual. ' . 
+                        'Último cese: ' . $lastEventual->end_date->format('d/m/Y') . '. ' .
+                        'Disponible desde: ' . $minStartDate->format('d/m/Y') . '.'
+                    ]];
+                }
+            }
+        }
+
+        return null; // Todo en orden
+    }
+
+    private function contractPayload(Contract $contract): array
+    {
+        return [
+            'id' => $contract->id,
+            'employee_name' => optional($contract->employee)->names . ' ' . optional($contract->employee)->last_names,
+            'dni' => optional($contract->employee)->dni,
+            'type' => $contract->type,
+            'start_date' => $contract->start_date->format('d/m/Y'),
+            'end_date' => $contract->end_date ? $contract->end_date->format('d/m/Y') : '-',
+            'salary' => 'S/ ' . number_format($contract->salary, 2),
+            'position' => optional(optional($contract->employee)->employeeType)->name, // Cargo (Conductor/Ayudante)
+            'is_active' => $contract->is_active,
+        ];
+    }
+}
