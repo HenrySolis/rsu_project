@@ -98,7 +98,18 @@ class EmployeeTypeController extends Controller
             return redirect()->route('admin.employeetypes.index')->with('error', 'No se puede eliminar un cargo predefinido');
         }
 
-        $employeeType->delete();
+        try {
+            $employeeType->delete();
+        } catch (\Illuminate\Database\QueryException $e) {
+            // El código 23000 de SQL captura la violación de integridad por llave foránea
+            if ($e->getCode() == 23000) {
+                if (request()->ajax() || request()->wantsJson()) {
+                    return response()->json(['message' => 'No se puede eliminar este tipo de personal porque ya existen empleados asignados a él.'], 403);
+                }
+                return redirect()->route('admin.employeetypes.index')->with('error', 'No se puede eliminar porque hay personal asignado.');
+            }
+            throw $e;
+        }
 
         if (request()->ajax() || request()->wantsJson()) {
             return response()->json(['message' => 'Tipo de personal eliminado']);
