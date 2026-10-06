@@ -8,6 +8,7 @@ use App\Http\Controllers\admin\VehicleTypeController;
 use App\Http\Controllers\admin\EmployeeTypeController;
 use App\Http\Controllers\admin\EmployeeController;
 use App\Http\Controllers\admin\ContractController;
+use App\Http\Controllers\admin\AttendanceController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/admin');
@@ -38,4 +39,7 @@ Route::middleware([
     Route::patch('employees/{employee}/status', [EmployeeController::class, 'changeStatus'])->name('admin.employees.status');
     Route::resource('employees', EmployeeController::class)->names('admin.employees');
     Route::resource('contracts', ContractController::class)->names('admin.contracts');
+    Route::get('attendances/kiosk', [AttendanceController::class, 'kiosk'])->name('admin.attendances.kiosk');
+    Route::post('attendances/kiosk', [AttendanceController::class, 'processKiosk'])->name('admin.attendances.kiosk.process');
+    Route::resource('attendances', AttendanceController::class)->names('admin.attendances');
 });
