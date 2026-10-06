@@ -5,6 +5,7 @@ use App\Http\Controllers\admin\BrandController;
 use App\Http\Controllers\admin\BrandModelController;
 use App\Http\Controllers\admin\VehicleController;
 use App\Http\Controllers\admin\VehicleTypeController;
+use App\Http\Controllers\admin\EmployeeTypeController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/admin');
@@ -31,4 +32,5 @@ Route::middleware([
     Route::post('vehicles/{vehicle}/images', [VehicleController::class, 'storeImages'])->name('admin.vehicles.images.store');
     Route::delete('vehicles/{vehicle}/images/{image}', [VehicleController::class, 'destroyImage'])->name('admin.vehicles.images.destroy');
     Route::resource('vehicles', VehicleController::class)->names('admin.vehicles');
+    Route::resource('employeetypes', EmployeeTypeController::class)->names('admin.employeetypes');
 });
