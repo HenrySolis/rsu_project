@@ -45,14 +45,9 @@
 
                         </p>
 
-                        <a class="rsu-hero-cta" href="{{ url('admin/vehicles') }}">
-
-                            <i class="bi bi-car-front-fill" aria-hidden="true"></i>
-
-                            Ver vehículos
-
-                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
-
+                        <a class="rsu-pill-btn rsu-pill-btn--lg" href="{{ url('admin/vehicles') }}">
+                            <span>Ver vehículos</span>
+                            @include('admin.partials.pill-btn-arrow')
                         </a>
 
                     </div>
@@ -119,7 +114,7 @@
 
                             </span>
 
-                            <i class="bi bi-chevron-right go" aria-hidden="true"></i>
+                            @include('admin.partials.pill-btn-arrow', ['arrowClass' => 'rsu-pill-btn__arrow rsu-pill-btn__arrow--stat'])
 
                         </a>
 
@@ -153,18 +148,13 @@
 
                     @foreach ($quickLinks as $link)
 
-                        <a href="{{ $link['href'] }}" class="tone-{{ $link['tone'] }}">
-
-                            <span class="ico"><i class="bi {{ $link['icon'] }}" aria-hidden="true"></i></span>
-
-                            <span>
-
+                        <a href="{{ $link['href'] }}" class="rsu-pill-btn rsu-pill-btn--card tone-{{ $link['tone'] }}">
+                            <span class="rsu-pill-btn__icon"><i class="bi {{ $link['icon'] }}" aria-hidden="true"></i></span>
+                            <span class="rsu-pill-btn__copy">
                                 <strong>{{ $link['title'] }}</strong>
-
                                 <small>{{ $link['desc'] }}</small>
-
                             </span>
-
+                            @include('admin.partials.pill-btn-arrow')
                         </a>
 
                     @endforeach
@@ -195,7 +185,10 @@
 
                     </div>
 
-                    <a class="rsu-panel-link" href="{{ url('admin/vehicles') }}">Ver todos →</a>
+                    <a class="rsu-pill-btn rsu-pill-btn--sm" href="{{ url('admin/vehicles') }}">
+                        <span>Ver todos</span>
+                        @include('admin.partials.pill-btn-arrow')
+                    </a>
 
                 </header>
 
@@ -259,7 +252,7 @@
 
     <link href="https://api.fontshare.com/v2/css?f[]=zodiak@400,500,700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="{{ asset('css/admin-dashboard.css') }}?v=6">
+    <link rel="stylesheet" href="{{ asset('css/admin-dashboard.css') }}?v=9">
 
 @stop
 
