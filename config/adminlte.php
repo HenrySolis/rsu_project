@@ -827,6 +827,27 @@ return [
             'url' => 'admin/vehicles',
             'icon' => 'bi bi-truck',
         ],
+        ['header' => 'GESTIÓN DE PERSONAL'],
+        [
+            'text'  => 'Tipos de personal',
+            'route' => 'admin.employeetypes.index',
+            'icon'  => 'bi bi-person-badge',
+        ],
+        [
+            'text'  => 'Personal',
+            'route' => 'admin.employees.index',
+            'icon'  => 'bi bi-person-vcard',
+        ],
+        [
+            'text'  => 'Contratos',
+            'route' => 'admin.contracts.index',
+            'icon'  => 'bi bi-file-earmark-text',
+        ],
+        [
+            'text'  => 'Asistencias',
+            'route' => 'admin.attendances.index',
+            'icon'  => 'bi bi-calendar2-check',
+        ],
         ['header' => 'CONFIGURACIÓN'],
         [
             'text' => 'Usuarios',
