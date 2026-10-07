@@ -147,16 +147,31 @@
             return null;
         }
 
-        function actualizarVistaColor() {
+        function actualizarVistaColor(e) {
             var name = ($('#colorName').val() || '').trim();
-            var hex = normalizeHex($('#colorHex').val()) || normalizeHex($('#colorHexPicker').val()) || '#2563eb';
+            var origin = e && e.target ? e.target.id : null;
+            var hex;
 
-            $('#colorHex').val(hex);
-            $('#colorHexPicker').val(hex);
+            if (origin === 'colorHexPicker') {
+                hex = $('#colorHexPicker').val();
+                $('#colorHex').val(hex);
+            } else {
+                hex = normalizeHex($('#colorHex').val());
+                if (hex) {
+                    $('#colorHexPicker').val(hex);
+                }
+            }
+
+            var validHex = hex || normalizeHex($('#colorHex').val()) || '#2563eb';
+
             $('#colorPreviewName').text(name || 'Nuevo color');
-            $('#colorPreviewHex').text(hex.toUpperCase());
-            $('#colorPreviewSwatch').css('background', hex);
+            $('#colorPreviewHex').text(validHex.toUpperCase());
+            $('#colorPreviewSwatch').css('background', validHex);
         }
+
+        $(document).on('input change', '#colorName, #colorHex, #colorHexPicker', function(e) {
+            actualizarVistaColor(e);
+        });
 
         var colorsTable = $('#DataTable').DataTable({
             ajax: {

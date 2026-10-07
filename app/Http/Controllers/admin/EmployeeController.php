@@ -42,12 +42,12 @@ class EmployeeController extends Controller
             'names' => 'required|string|max:100',
             'last_names' => 'required|string|max:100',
             'birth_date' => 'required|date',
-            'phone' => 'nullable|string|max:20',
+            'phone' => ['nullable', 'regex:/^9\d{8}$/'], // Validación: Empieza con 9 y tiene 8 dígitos más
             'email' => 'required|email|max:150|unique:employees,email',
             'password' => 'required|string|min:6',
             'address' => 'required|string|max:255',
             'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048',
-        ]);
+        ], $this->getValidationMessages());
 
         $type = EmployeeType::find($validated['employee_type_id']);
         if (strtolower($type->name) === 'conductor' && empty($validated['license'])) {
@@ -100,13 +100,13 @@ class EmployeeController extends Controller
             'names' => 'required|string|max:100',
             'last_names' => 'required|string|max:100',
             'birth_date' => 'required|date',
-            'phone' => 'nullable|string|max:20',
+            'phone' => ['nullable', 'regex:/^9\d{8}$/'], // Validación: Empieza con 9 y tiene 8 dígitos más
             'email' => ['required', 'email', 'max:150', \Illuminate\Validation\Rule::unique('employees')->ignore($employee->id)],
             'password' => 'nullable|string|min:6',
             'address' => 'required|string|max:255',
             'status' => 'required|in:Activo,Inactivo',
             'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048',
-        ]);
+        ], $this->getValidationMessages());
 
         $type = EmployeeType::find($validated['employee_type_id']);
         if (strtolower($type->name) === 'conductor' && empty($validated['license'])) {
@@ -204,6 +204,24 @@ class EmployeeController extends Controller
             'type' => optional($employee->employeeType)->name,
             'status' => $employee->status,
             'created_at' => optional($employee->created_at)->format('Y-m-d H:i'),
+        ];
+    }
+
+    // --- MÉTODOS PRIVADOS DE APOYO ---
+
+    private function getValidationMessages()
+    {
+        return [
+            'password.min' => 'La contraseña debe tener al menos 6 caracteres.',
+            'password.required' => 'La contraseña es obligatoria.',
+            'phone.regex' => 'El número de celular debe tener 9 dígitos y empezar con el número 9.',
+            'photo.uploaded' => 'Error al subir la foto. Verifica que el archivo no supere los 2MB de peso.',
+            'photo.max' => 'La foto es demasiado pesada. El límite es 2MB.',
+            'photo.mimes' => 'La foto debe ser formato jpg, jpeg, png o webp.',
+            'license.regex' => 'La licencia debe tener 1 letra seguida de 8 números.',
+            'dni.digits' => 'El DNI debe tener exactamente 8 números.',
+            'dni.unique' => 'Este DNI ya se encuentra registrado.',
+            'email.unique' => 'Este correo ya se encuentra registrado en el sistema.'
         ];
     }
 
