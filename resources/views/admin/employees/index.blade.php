@@ -114,7 +114,13 @@
         function mensajeError(err) {
             var response = err.responseJSON || {};
             if (response.errors) {
-                return Object.values(response.errors).flat().join('\n');
+                var errors = Object.values(response.errors).flat();
+                var html = '<ul class="text-start mb-0">';
+                errors.forEach(function(error) {
+                    html += '<li>' + error + '</li>';
+                });
+                html += '</ul>';
+                return html;
             }
             return response.message || 'Ocurrió un error inesperado.';
         }
@@ -190,7 +196,7 @@
                     $('#formModal').modal('show');
                 },
                 error: function(err) {
-                    Swal.fire({ title: 'Ocurrió un error', text: mensajeError(err), icon: 'error' });
+                    Swal.fire({ title: 'Ocurrió un error', html: mensajeError(err), icon: 'error' });
                 }
             });
         });
@@ -206,7 +212,7 @@
                     $('#formModal').modal('show');
                 },
                 error: function(err) {
-                    Swal.fire({ title: 'Ocurrió un error', text: mensajeError(err), icon: 'error' });
+                    Swal.fire({ title: 'Ocurrió un error', html: mensajeError(err), icon: 'error' });
                 }
             });
         });
@@ -253,7 +259,7 @@
                     });
                 },
                 error: function(err) {
-                    Swal.fire({ title: 'Ocurrió un error', text: mensajeError(err), icon: 'error' });
+                    Swal.fire({ title: 'Ocurrió un error', html: mensajeError(err), icon: 'error' });
                 },
                 complete: function() {
                     $button.prop('disabled', false);
@@ -304,7 +310,7 @@
                         });
                     },
                     error: function(err) {
-                        Swal.fire({ title: 'Ocurrió un error', text: mensajeError(err), icon: 'error' });
+                        Swal.fire({ title: 'Ocurrió un error', html: mensajeError(err), icon: 'error' });
                     }
                 });
             });

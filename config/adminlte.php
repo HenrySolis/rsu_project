@@ -819,8 +819,9 @@ return [
         ],
         [
             'text' => 'Colores',
-            'url' => 'admin/settings',
+            'url' => 'admin/colors',
             'icon' => 'bi bi-palette',
+            'active' => ['admin/colors*'],
         ],
         [
             'text' => 'Vehículos',

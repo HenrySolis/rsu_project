@@ -255,6 +255,24 @@ class EmployeeController extends Controller
         ];
     }
 
+    // --- MÉTODOS PRIVADOS DE APOYO ---
+
+    private function getValidationMessages()
+    {
+        return [
+            'password.min' => 'La contraseña debe tener al menos 6 caracteres.',
+            'password.required' => 'La contraseña es obligatoria.',
+            'phone.regex' => 'El número de celular debe tener 9 dígitos y empezar con el número 9.',
+            'photo.uploaded' => 'Error al subir la foto. Verifica que el archivo no supere los 2MB de peso.',
+            'photo.max' => 'La foto es demasiado pesada. El límite es 2MB.',
+            'photo.mimes' => 'La foto debe ser formato jpg, jpeg, png o webp.',
+            'license.regex' => 'La licencia debe tener 1 letra seguida de 8 números.',
+            'dni.digits' => 'El DNI debe tener exactamente 8 números.',
+            'dni.unique' => 'Este DNI ya se encuentra registrado.',
+            'email.unique' => 'Este correo ya se encuentra registrado en el sistema.'
+        ];
+    }
+
     private function photoUrl(?string $photo): string
     {
         if (empty($photo) || preg_match('/^[A-Za-z]:[\\\\\\/]/', $photo)) {

@@ -66,14 +66,14 @@ class AdminController extends Controller
                     'value' => Color::count(),
                     'title' => 'Colores',
                     'desc' => 'Colores disponibles',
-                    'href' => url('admin/settings'),
+                    'href' => url('admin/colors'),
                 ],
             ],
             'quickLinks' => [
                 ['icon' => 'bi-tags', 'tone' => 'blue', 'title' => 'Marcas', 'desc' => 'Fabricantes y su imagen', 'href' => url('admin/brands')],
                 ['icon' => 'bi-box-seam', 'tone' => 'violet', 'title' => 'Modelos', 'desc' => 'La línea de cada marca', 'href' => url('admin/brandmodels')],
                 ['icon' => 'bi-truck-flatbed', 'tone' => 'green', 'title' => 'Tipos', 'desc' => 'Sedán, pickup, SUV y más', 'href' => url('admin/vehicletypes')],
-                ['icon' => 'bi-palette', 'tone' => 'orange', 'title' => 'Colores', 'desc' => 'Paleta del catálogo', 'href' => url('admin/settings')],
+                ['icon' => 'bi-palette', 'tone' => 'orange', 'title' => 'Colores', 'desc' => 'Paleta del catálogo', 'href' => url('admin/colors')],
             ],
             'showcaseVehicles' => $this->showcaseVehicles(),
         ]);
