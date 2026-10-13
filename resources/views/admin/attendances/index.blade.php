@@ -3,10 +3,35 @@
 @section('title', 'Proyecto RSU - Asistencias')
 
 @section('content')
+    <div class="card mb-3 shadow-sm">
+        <div class="card-body py-3">
+            <form id="filterForm" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label for="start_date" class="form-label fw-bold" style="font-size: 0.9rem;">Fecha de inicio</label>
+                    <input type="date" class="form-control" id="start_date" name="start_date" value="{{ \Carbon\Carbon::now('America/Lima')->format('Y-m-d') }}">
+                </div>
+                <div class="col-md-3">
+                    <label for="end_date" class="form-label fw-bold" style="font-size: 0.9rem;">Fecha de fin</label>
+                    <input type="date" class="form-control" id="end_date" name="end_date" value="{{ \Carbon\Carbon::now('America/Lima')->format('Y-m-d') }}">
+                </div>
+                <div class="col-md-4">
+                    <label for="employee_search" class="form-label fw-bold" style="font-size: 0.9rem;">Buscar empleado</label>
+                    <input type="text" class="form-control" id="employee_search" name="employee_search" placeholder="DNI, nombre o apellido...">
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn text-white w-100" style="background-color: #002147;"><i class="bi bi-funnel-fill"></i> Filtrar</button>
+                    <button type="button" class="btn btn-light border w-100" id="btnLimpiar"><i class="bi bi-eraser-fill"></i> Limpiar</button>
+                </div>
+            </form>
+        </div>
+    </div>
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h4 class="mb-0">Control de Asistencias</h4>
             <div class="ms-auto ml-auto">
+                <button type="button" class="btn btn-secondary me-2" id="btnRecargar" title="Actualizar registros">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </button>
                 <a href="{{ route('admin.attendances.kiosk') }}" target="_blank" class="btn btn-warning me-2 text-dark fw-bold">
                     <i class="bi bi-display"></i> Kiosco de Marcación
                 </a>
@@ -72,8 +97,14 @@
         }
 
         var attendancesTable = $('#DataTable').DataTable({
+            order: [],
             ajax: {
                 url: "{{ route('admin.attendances.index') }}",
+                data: function(d) {
+                    d.start_date = $('#start_date').val();
+                    d.end_date = $('#end_date').val();
+                    d.employee_search = $('#employee_search').val();
+                },
                 dataSrc: 'data'
             },
             processing: false,
@@ -216,5 +247,31 @@
                 }
             });
         });
+
+        // Recarga asíncrona manual
+        $('#btnRecargar').on('click', function() {
+            var btn = $(this);
+            btn.prop('disabled', true);
+            
+            attendancesTable.ajax.reload(function() {
+                btn.prop('disabled', false);
+            }, false);
+        });
+
+        // Ejecutar búsqueda al enviar el formulario
+        $('#filterForm').on('submit', function(e) {
+            e.preventDefault();
+            attendancesTable.ajax.reload();
+        });
+
+        // Limpiar los filtros y restaurar al día actual
+        $('#btnLimpiar').on('click', function() {
+            var today = "{{ \Carbon\Carbon::now('America/Lima')->format('Y-m-d') }}";
+            $('#start_date').val(today);
+            $('#end_date').val(today);
+            $('#employee_search').val('');
+            attendancesTable.ajax.reload();
+        });
+
     </script>
 @stop

@@ -11,15 +11,44 @@ use Illuminate\Validation\ValidationException;
 
 class AttendanceController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        if (request()->ajax()) {
-            // Ordenamos por fecha y hora descendente para mostrar primero lo de hoy
-            $attendances = Attendance::with('employee')
-                ->orderBy('date', 'desc')
-                ->orderBy('time', 'desc')
-                ->get()
-                ->map(fn (Attendance $attendance) => $this->attendancePayload($attendance));
+        if ($request->ajax()) {
+            $query = \App\Models\Attendance::with('employee');
+
+            // 1. Capturar fechas o usar el día actual por defecto
+            $startDate = $request->start_date ?? \Carbon\Carbon::now('America/Lima')->format('Y-m-d');
+            $endDate = $request->end_date ?? \Carbon\Carbon::now('America/Lima')->format('Y-m-d');
+
+            if ($startDate && $endDate) {
+                $query->whereBetween('date', [$startDate, $endDate]);
+            }
+
+            // 2. Filtro de búsqueda por empleado (DNI, Nombre o Apellido)
+            if ($request->filled('employee_search')) {
+                $search = $request->employee_search;
+                $query->whereHas('employee', function ($q) use ($search) {
+                    $q->where('dni', 'like', "%{$search}%")
+                      ->orWhere('names', 'like', "%{$search}%")
+                      ->orWhere('last_names', 'like', "%{$search}%");
+                });
+            }
+
+            // 3. Ordenar por fecha y hora descendente (más recientes arriba)
+            $query->orderBy('date', 'desc')->orderBy('time', 'desc');
+
+            $attendances = $query->get()->map(function ($attendance) {
+                return [
+                    'id' => $attendance->id,
+                    'dni' => $attendance->employee->dni,
+                    'employee_name' => $attendance->employee->names . ' ' . $attendance->employee->last_names,
+                    'date' => \Carbon\Carbon::parse($attendance->date)->format('d/m/Y'),
+                    'time' => \Carbon\Carbon::parse($attendance->time)->format('h:i A'),
+                    'shift' => $attendance->shift,
+                    'type' => $attendance->type,
+                    'status' => $attendance->status,
+                ];
+            });
 
             return response()->json(['data' => $attendances]);
         }
