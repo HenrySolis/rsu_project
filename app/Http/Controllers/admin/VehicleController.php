@@ -146,7 +146,10 @@ class VehicleController extends Controller
     private function catalog(): array
     {
         return [
-            'brands' => Brand::query()->orderBy('name')->get(['id', 'name', 'logo']),
+            'brands' => Brand::query()
+                        ->has('brandModels')
+                        ->orderBy('name')
+                        ->get(['id', 'name', 'logo']),
             'models' => BrandModel::query()->orderBy('name')->get(['id', 'name', 'brand_id']),
             'types' => VehicleType::query()->orderBy('name')->get(['id', 'name']),
             'colors' => Color::query()->orderBy('name')->get(['id', 'name', 'hex']),

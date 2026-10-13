@@ -49,6 +49,29 @@
             </div>
         </div>
     </div>
+    <div class="modal fade" id="galleryModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content bg-transparent border-0">
+                <div class="modal-header border-0 pb-0">
+                    <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body p-0 text-center">
+                    <div id="vehicleCarousel" class="carousel slide" data-bs-ride="false">
+                        <div class="carousel-inner" id="carouselImages">
+                        </div>
+                        <button class="carousel-control-prev" type="button" data-bs-target="#vehicleCarousel" data-bs-slide="prev">
+                            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Anterior</span>
+                        </button>
+                        <button class="carousel-control-next" type="button" data-bs-target="#vehicleCarousel" data-bs-slide="next">
+                            <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Siguiente</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 @stop
 
 @section('css')
@@ -409,13 +432,13 @@
                 {
                     data: 'images',
                     orderable: false,
-                    render: function(data) {
+                    render: function(data, type, row) {
                         if (!data || !data.length) {
                             return '<span class="text-muted">Sin imágenes</span>';
                         }
 
                         var thumbs = data.slice(0, 3).map(function(image) {
-                            return '<img class="vehicle-thumb" src="' + escapeHtml(image.url) + '" alt="">';
+                            return '<img class="vehicle-thumb btn-view-gallery" src="' + escapeHtml(image.url) + '" alt="" data-vehicle-id="' + row.id + '" style="cursor: pointer;" title="Ver galería">';
                         }).join('');
 
                         if (data.length > 3) {
@@ -654,6 +677,35 @@
                     }
                 });
             });
+        });
+
+        // Mostrar modal con carrusel al hacer clic en una miniatura
+        $(document).on('click', '.btn-view-gallery', function() {
+            var vehicleId = $(this).data('vehicle-id');
+            var clickedSrc = $(this).attr('src');
+            
+            var rowData = vehiclesTable.rows().data().toArray().find(r => r.id === vehicleId);
+            
+            if (!rowData || !rowData.images || !rowData.images.length) return;
+
+            var carouselInner = $('#carouselImages').empty();
+
+            rowData.images.forEach(function(image, index) {
+                var isActive = (image.url === clickedSrc) ? 'active' : '';
+                carouselInner.append(
+                    '<div class="carousel-item ' + isActive + '">' +
+                        '<img src="' + image.url + '" class="d-block w-100" style="max-height: 80vh; object-fit: contain;" alt="Imagen del vehículo">' +
+                    '</div>'
+                );
+            });
+
+            if (rowData.images.length === 1) {
+                $('.carousel-control-prev, .carousel-control-next').hide();
+            } else {
+                $('.carousel-control-prev, .carousel-control-next').show();
+            }
+
+            $('#galleryModal').modal('show');
         });
     </script>
 @stop
