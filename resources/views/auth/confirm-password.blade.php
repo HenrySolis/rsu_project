@@ -1,28 +1,18 @@
-<x-guest-layout>
-    <x-authentication-card>
-        <x-slot name="logo">
-            <x-authentication-card-logo />
-        </x-slot>
+<x-layouts.auth title="Confirmar contraseña">
+    <h2>Zona segura</h2>
+    <p class="sub">Confirme su contraseña para continuar.</p>
 
-        <div class="mb-4 text-sm text-gray-600">
-            {{ __('This is a secure area of the application. Please confirm your password before continuing.') }}
+    <form method="POST" action="{{ route('password.confirm') }}" data-once>
+        @csrf
+        <div class="field">
+            <label for="password">Contraseña</label>
+            <div class="input-wrap">
+                <i class="bi bi-lock lead-icon"></i>
+                <input id="password" type="password" name="password" required autocomplete="current-password" autofocus class="{{ $errors->has('password') ? 'invalid' : '' }}">
+                <button type="button" class="toggle-pass" data-toggle-pass="password" aria-label="Mostrar u ocultar"><i class="bi bi-eye"></i></button>
+            </div>
+            @error('password')<div class="error-text"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>@enderror
         </div>
-
-        <x-validation-errors class="mb-4" />
-
-        <form method="POST" action="{{ route('password.confirm') }}">
-            @csrf
-
-            <div>
-                <x-label for="password" value="{{ __('Password') }}" />
-                <x-input id="password" class="block mt-1 w-full" type="password" name="password" required autocomplete="current-password" autofocus />
-            </div>
-
-            <div class="flex justify-end mt-4">
-                <x-button class="ms-4">
-                    {{ __('Confirm') }}
-                </x-button>
-            </div>
-        </form>
-    </x-authentication-card>
-</x-guest-layout>
+        <button type="submit" class="btn-auth">Confirmar</button>
+    </form>
+</x-layouts.auth>

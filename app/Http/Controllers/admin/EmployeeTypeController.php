@@ -31,7 +31,7 @@ class EmployeeTypeController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:100|unique:employee_types,name',
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:255',
         ]);
 
         $employeeType = EmployeeType::create([
@@ -67,8 +67,13 @@ class EmployeeTypeController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:100|unique:employee_types,name,'.$employeeType->id,
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:255',
         ]);
+
+        // Los cargos predefinidos conservan su nombre: la lógica del sistema depende de él (licencia, programación).
+        if (in_array(strtolower($employeeType->name), ['conductor', 'ayudante'], true)) {
+            $validated['name'] = $employeeType->name;
+        }
 
         $employeeType->update([
             'name' => $validated['name'],

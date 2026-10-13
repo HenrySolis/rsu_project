@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\Employee;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
+use Illuminate\Validation\ValidationException;
 
 class AttendanceController extends Controller
 {
@@ -29,6 +30,7 @@ class AttendanceController extends Controller
     public function create()
     {
         $employees = Employee::where('status', 'Activo')
+            ->withContractOn(now())
             ->orderBy('last_names')
             ->get()
             ->mapWithKeys(function ($emp) {
@@ -43,11 +45,13 @@ class AttendanceController extends Controller
         $validated = $request->validate([
             'employee_id' => 'required|exists:employees,id',
             'date' => 'required|date',
-            'time' => 'required',
+            'time' => 'required|date_format:H:i',
             'shift' => 'nullable|string|max:50',
             'status' => 'required|in:Presente,Ausente',
-            'notes' => 'nullable|string',
-        ]);
+            'notes' => 'nullable|string|max:500',
+        ], $this->messages());
+
+        $this->assertAttendanceRules($validated);
 
         // REGLA DE NEGOCIO: Calcular tipo automático (Entrada/Salida) intercalado
         $ultimoRegistro = Attendance::where('employee_id', $validated['employee_id'])
@@ -92,12 +96,14 @@ class AttendanceController extends Controller
         $validated = $request->validate([
             'employee_id' => 'required|exists:employees,id',
             'date' => 'required|date',
-            'time' => 'required',
+            'time' => 'required|date_format:H:i',
             'shift' => 'nullable|string|max:50',
             'type' => 'required|in:Entrada,Salida', // Al editar sí permitimos cambiar el tipo manualmente
             'status' => 'required|in:Presente,Ausente',
-            'notes' => 'nullable|string',
-        ]);
+            'notes' => 'nullable|string|max:500',
+        ], $this->messages());
+
+        $this->assertAttendanceRules($validated, $attendance->id);
 
         $attendance->update($validated);
 
@@ -127,15 +133,32 @@ class AttendanceController extends Controller
 
     public function processKiosk(Request $request)
     {
+        $request->merge(['dni' => trim((string) $request->input('dni'))]);
+
         $request->validate([
-            'dni' => 'required|string',
-            'password' => 'required|string',
+            'dni' => 'required|digits:8',
+            'password' => 'required|string|max:60',
+        ], [
+            'dni.digits' => 'El DNI debe tener exactamente 8 dígitos.',
         ]);
 
         $employee = \App\Models\Employee::where('dni', $request->dni)->where('status', 'Activo')->first();
 
         if (!$employee || !\Illuminate\Support\Facades\Hash::check($request->password, $employee->password)) {
             return response()->json(['message' => 'DNI o contraseña incorrectos, o empleado inactivo.'], 401);
+        }
+
+        // Solo puede marcar personal con contrato vigente.
+        if (! $employee->hasContractOn(now())) {
+            return response()->json(['message' => 'No tiene un contrato vigente. Comuníquese con Recursos Humanos.'], 403);
+        }
+
+        // Evita dobles marcaciones por clics repetidos.
+        $cooldown = (int) config('rsu.attendance.cooldown_seconds', 60);
+        $last = Attendance::where('employee_id', $employee->id)->where('notes', 'Marcación vía Kiosco')->latest('id')->first();
+        if ($last && $last->created_at && $last->created_at->diffInSeconds(now()) < $cooldown) {
+            $wait = $cooldown - (int) $last->created_at->diffInSeconds(now());
+            return response()->json(['message' => "Ya registró una marcación hace instantes. Espere {$wait} segundos para marcar de nuevo."], 429);
         }
 
         $date = \Carbon\Carbon::now()->format('Y-m-d');
@@ -173,6 +196,46 @@ class AttendanceController extends Controller
             'type' => $tipo,
             'time' => \Carbon\Carbon::parse($time)->format('h:i A')
         ]);
+    }
+
+    private function messages(): array
+    {
+        return [
+            'time.date_format' => 'La hora debe tener el formato HH:MM.',
+        ];
+    }
+
+    /**
+     * Reglas de negocio de la asistencia manual.
+     * Lanza ValidationException (422) si se incumple alguna.
+     */
+    private function assertAttendanceRules(array $data, ?int $ignoreId = null): void
+    {
+        $when = Carbon::parse($data['date'].' '.$data['time']);
+
+        $employee = Employee::find($data['employee_id']);
+        if (! $employee || ! $employee->hasContractOn($data['date'])) {
+            throw ValidationException::withMessages(['employee_id' => 'El personal no tiene un contrato vigente en la fecha indicada; no se puede registrar su asistencia.']);
+        }
+
+        if ($when->isFuture()) {
+            throw ValidationException::withMessages(['time' => 'No se puede registrar una asistencia en una fecha u hora futura.']);
+        }
+
+        $sameDay = Attendance::where('employee_id', $data['employee_id'])
+            ->whereDate('date', $data['date'])
+            ->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId));
+
+        if ($data['status'] === 'Ausente') {
+            if ((clone $sameDay)->where('status', 'Presente')->exists()) {
+                throw ValidationException::withMessages(['status' => 'Ese día el personal ya tiene marcaciones de asistencia; no puede figurar como ausente.']);
+            }
+            if ((clone $sameDay)->where('status', 'Ausente')->exists()) {
+                throw ValidationException::withMessages(['status' => 'El personal ya tiene una ausencia registrada ese día.']);
+            }
+        } elseif ((clone $sameDay)->where('status', 'Ausente')->exists()) {
+            throw ValidationException::withMessages(['status' => 'Ese día el personal figura como ausente. Elimine primero la ausencia.']);
+        }
     }
 
     private function getKioskPhotoUrl(?string $photo): string

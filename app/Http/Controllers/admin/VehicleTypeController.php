@@ -40,7 +40,7 @@ class VehicleTypeController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:100|unique:vehicletypes,name',
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:500',
         ]);
 
         $type = VehicleType::create($validated);
@@ -82,7 +82,7 @@ class VehicleTypeController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:100|unique:vehicletypes,name,'.$vehicleType->id,
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:500',
         ]);
 
         $vehicleType->update($validated);
@@ -103,6 +103,11 @@ class VehicleTypeController extends Controller
     public function destroy(string $id)
     {
         $vehicleType = VehicleType::findOrFail($id);
+
+        if ($vehicleType->vehicles()->exists()) {
+            return $this->failDelete('No se puede eliminar el tipo porque está asignado a uno o más vehículos.', 'admin.vehicletypes.index');
+        }
+
         $vehicleType->delete();
 
         if (request()->ajax() || request()->wantsJson()) {

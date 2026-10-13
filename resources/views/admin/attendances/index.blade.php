@@ -76,7 +76,7 @@
                 url: "{{ route('admin.attendances.index') }}",
                 dataSrc: 'data'
             },
-            processing: true,
+            processing: false,
             language: {
                 url: "https://cdn.datatables.net/plug-ins/2.1.8/i18n/es-ES.json"
             },
@@ -150,6 +150,16 @@
                 }
             });
         });
+
+        // ---- Actualización automática: consulta nuevas marcaciones (p. ej. del kiosco) cada 5 s ----
+        var REFRESH_MS = 5000;
+        function autoRefresh() {
+            // No recargar si la pestaña está oculta, hay un modal abierto o se está cargando la tabla.
+            if (document.hidden || $('.modal.show').length || $.fn.dataTable.isDataTable('#DataTable') === false) { return; }
+            attendancesTable.ajax.reload(null, false); // false = conserva página y orden actuales
+        }
+        setInterval(autoRefresh, REFRESH_MS);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) { autoRefresh(); } });
 
         $(document).on('submit', '#formModal .frmAttendance', function(e) {
             e.preventDefault();

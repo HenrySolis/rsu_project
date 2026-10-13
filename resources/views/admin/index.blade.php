@@ -175,7 +175,7 @@
 
 
 
-            <div class="rsu-divider" role="presentation">
+            {{-- <div class="rsu-divider" role="presentation">
 
                 <span>03 · Vehículos recientes</span>
 
@@ -243,7 +243,7 @@
 
                 </div>
 
-            </section>
+            </section> --}}
 
         </div>
 

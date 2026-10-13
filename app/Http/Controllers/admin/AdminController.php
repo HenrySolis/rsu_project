@@ -33,7 +33,7 @@ class AdminController extends Controller
             ],
             'today' => strtoupper($now->locale('es')->isoFormat('dddd D [de] MMMM')),
             'userName' => $userName,
-            'heroBg' => $this->publicImage('Fondo Bienvendia.png'),
+            'heroBg' => $this->publicImage('Fondo Bienvenida.png'),
             'vehicleTotal' => Vehicle::count(),
             'stats' => [
                 [

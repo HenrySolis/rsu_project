@@ -50,7 +50,9 @@ class BrandModelController extends Controller
                 'max:100',
                 Rule::unique('brandmodels', 'name')->where(fn ($query) => $query->where('brand_id', $request->brand_id)),
             ],
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:500',
+        ], [
+            'name.unique' => 'Ya existe un modelo con ese nombre en la marca seleccionada.',
         ]);
 
         $brandModel = BrandModel::create($validated);
@@ -101,8 +103,14 @@ class BrandModelController extends Controller
                     ->where(fn ($query) => $query->where('brand_id', $request->brand_id))
                     ->ignore($brandModel->id),
             ],
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:500',
+        ], [
+            'name.unique' => 'Ya existe un modelo con ese nombre en la marca seleccionada.',
         ]);
+
+        if ((int) $validated['brand_id'] !== $brandModel->brand_id && $brandModel->vehicles()->exists()) {
+            return $this->failDelete('No se puede cambiar la marca de un modelo que ya está asignado a vehículos.', 'admin.brandmodels.index');
+        }
 
         $brandModel->update($validated);
 
@@ -122,6 +130,11 @@ class BrandModelController extends Controller
     public function destroy(string $id)
     {
         $brandModel = BrandModel::findOrFail($id);
+
+        if ($brandModel->vehicles()->exists()) {
+            return $this->failDelete('No se puede eliminar el modelo porque está asignado a uno o más vehículos.', 'admin.brandmodels.index');
+        }
+
         $brandModel->delete();
 
         if (request()->ajax() || request()->wantsJson()) {

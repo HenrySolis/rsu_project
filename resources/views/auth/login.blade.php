@@ -1,48 +1,57 @@
-<x-guest-layout>
-    <x-authentication-card>
-        <x-slot name="logo">
-            <x-authentication-card-logo />
-        </x-slot>
+<x-layouts.auth title="Iniciar sesión">
+    <h2>Bienvenido</h2>
+    <p class="sub">Ingrese con su correo y contraseña para acceder al sistema.</p>
 
-        <x-validation-errors class="mb-4" />
+    @session('status')
+        <div class="alert-box success"><i class="bi bi-check-circle-fill"></i><span>{{ $value }}</span></div>
+    @endsession
 
-        @session('status')
-            <div class="mb-4 font-medium text-sm text-green-600">
-                {{ $value }}
+    @if ($errors->any() && ! $errors->has('email') && ! $errors->has('password'))
+        <div class="alert-box danger"><i class="bi bi-exclamation-triangle-fill"></i><span>{{ $errors->first() }}</span></div>
+    @endif
+
+    <form method="POST" action="{{ route('login') }}" data-once novalidate>
+        @csrf
+
+        <div class="field">
+            <label for="email">Correo electrónico</label>
+            <div class="input-wrap">
+                <i class="bi bi-envelope lead-icon"></i>
+                <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus
+                    autocomplete="username" placeholder="usuario@municipalidad.gob.pe" class="{{ $errors->has('email') ? 'invalid' : '' }}">
             </div>
-        @endsession
+            @error('email')
+                <div class="error-text"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
+            @enderror
+        </div>
 
-        <form method="POST" action="{{ route('login') }}">
-            @csrf
-
-            <div>
-                <x-label for="email" value="{{ __('Email') }}" />
-                <x-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus autocomplete="username" />
+        <div class="field">
+            <label for="password">Contraseña</label>
+            <div class="input-wrap">
+                <i class="bi bi-lock lead-icon"></i>
+                <input id="password" type="password" name="password" required autocomplete="current-password"
+                    placeholder="Ingrese su contraseña" class="{{ $errors->has('password') ? 'invalid' : '' }}">
+                <button type="button" class="toggle-pass" data-toggle-pass="password" aria-label="Mostrar u ocultar contraseña"><i class="bi bi-eye"></i></button>
             </div>
+            @error('password')
+                <div class="error-text"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
+            @enderror
+        </div>
 
-            <div class="mt-4">
-                <x-label for="password" value="{{ __('Password') }}" />
-                <x-input id="password" class="block mt-1 w-full" type="password" name="password" required autocomplete="current-password" />
-            </div>
+        <div class="row-between">
+            <label class="check" for="remember_me">
+                <input type="checkbox" id="remember_me" name="remember" value="1" @checked(old('remember'))>
+                Mantener sesión activa
+            </label>
+            @if (Route::has('password.request'))
+                <a class="link" href="{{ route('password.request') }}">¿Olvidó su contraseña?</a>
+            @endif
+        </div>
 
-            <div class="block mt-4">
-                <label for="remember_me" class="flex items-center">
-                    <x-checkbox id="remember_me" name="remember" />
-                    <span class="ms-2 text-sm text-gray-600">{{ __('Remember me') }}</span>
-                </label>
-            </div>
+        <button type="submit" class="btn-auth">Iniciar sesión</button>
 
-            <div class="flex items-center justify-end mt-4">
-                @if (Route::has('password.request'))
-                    <a class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" href="{{ route('password.request') }}">
-                        {{ __('Forgot your password?') }}
-                    </a>
-                @endif
-
-                <x-button class="ms-4">
-                    {{ __('Log in') }}
-                </x-button>
-            </div>
-        </form>
-    </x-authentication-card>
-</x-guest-layout>
+        @if (Route::has('register'))
+            <div class="auth-alt">¿No tiene una cuenta? <a class="link" href="{{ route('register') }}">Regístrese</a></div>
+        @endif
+    </form>
+</x-layouts.auth>

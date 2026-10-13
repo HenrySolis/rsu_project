@@ -16,6 +16,33 @@
     padding-block: 14px;
 }
 
+.app-sidebar .sidebar-brand {
+    position: relative;
+    justify-content: flex-start;
+    padding-left: 48px;
+}
+
+.app-sidebar .sidebar-brand > .nav-item {
+    position: absolute;
+    left: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.app-sidebar .sidebar-brand > .nav-item .nav-link {
+    color: #cbd5e1;
+    padding-inline: .5rem;
+}
+
+.app-sidebar .sidebar-brand > .brand-link {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.sidebar-mini.sidebar-collapse .app-sidebar:not(:hover) .sidebar-brand > .brand-link {
+    display: none;
+}
+
 .app-sidebar .brand-text {
     font-weight: 800;
     letter-spacing: -.02em;

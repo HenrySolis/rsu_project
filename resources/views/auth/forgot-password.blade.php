@@ -1,34 +1,24 @@
-<x-guest-layout>
-    <x-authentication-card>
-        <x-slot name="logo">
-            <x-authentication-card-logo />
-        </x-slot>
+<x-layouts.auth title="Recuperar contraseña">
+    <h2>Recuperar contraseña</h2>
+    <p class="sub">Indique su correo y le enviaremos un enlace para restablecerla.</p>
 
-        <div class="mb-4 text-sm text-gray-600">
-            {{ __('Forgot your password? No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.') }}
+    @session('status')
+        <div class="alert-box success"><i class="bi bi-check-circle-fill"></i><span>{{ $value }}</span></div>
+    @endsession
+
+    <form method="POST" action="{{ route('password.email') }}" data-once>
+        @csrf
+        <div class="field">
+            <label for="email">Correo electrónico</label>
+            <div class="input-wrap">
+                <i class="bi bi-envelope lead-icon"></i>
+                <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username" class="{{ $errors->has('email') ? 'invalid' : '' }}">
+            </div>
+            @error('email')
+                <div class="error-text"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
+            @enderror
         </div>
-
-        @session('status')
-            <div class="mb-4 font-medium text-sm text-green-600">
-                {{ $value }}
-            </div>
-        @endsession
-
-        <x-validation-errors class="mb-4" />
-
-        <form method="POST" action="{{ route('password.email') }}">
-            @csrf
-
-            <div class="block">
-                <x-label for="email" value="{{ __('Email') }}" />
-                <x-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus autocomplete="username" />
-            </div>
-
-            <div class="flex items-center justify-end mt-4">
-                <x-button>
-                    {{ __('Email Password Reset Link') }}
-                </x-button>
-            </div>
-        </form>
-    </x-authentication-card>
-</x-guest-layout>
+        <button type="submit" class="btn-auth">Enviar enlace</button>
+        <div class="auth-foot"><a class="link" href="{{ route('login') }}"><i class="bi bi-arrow-left"></i> Volver a iniciar sesión</a></div>
+    </form>
+</x-layouts.auth>

@@ -31,6 +31,7 @@ class DatabaseSeeder extends Seeder
             ColorSeeder::class,
             VehicleSeeder::class,
             VehicleImageSeeder::class,
+            ShiftSeeder::class,
         ]);
     }
 }
