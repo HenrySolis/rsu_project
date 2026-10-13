@@ -1,0 +1,21 @@
+{
+  "default_branch": "main",
+  "branches": [
+    "eliana",
+    "favio",
+    "main",
+    "origin"
+  ],
+  "parent": {
+    "eliana": "main",
+    "favio": "main",
+    "main": null,
+    "origin": "main"
+  },
+  "order": [
+    "main",
+    "eliana",
+    "favio",
+    "origin"
+  ]
+}
