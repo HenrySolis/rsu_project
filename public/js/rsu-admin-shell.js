@@ -1,4 +1,29 @@
 (function () {
+    var sidebarToggle = document.querySelector('.app-header [data-lte-toggle="sidebar"]');
+    var sidebarBrand = document.querySelector('.app-sidebar .sidebar-brand');
+
+    if (sidebarToggle && sidebarBrand && sidebarToggle.parentElement) {
+        var toggleItem = sidebarToggle.parentElement;
+        var navbarItems = toggleItem.parentElement;
+        var nextNavbarItem = toggleItem.nextElementSibling;
+        var desktopSidebar = window.matchMedia('(min-width: 992px)');
+
+        function placeSidebarToggle() {
+            if (desktopSidebar.matches) {
+                sidebarBrand.insertBefore(toggleItem, sidebarBrand.firstChild);
+            } else if (navbarItems) {
+                navbarItems.insertBefore(toggleItem, nextNavbarItem);
+            }
+        }
+
+        placeSidebarToggle();
+        if (desktopSidebar.addEventListener) {
+            desktopSidebar.addEventListener('change', placeSidebarToggle);
+        } else {
+            desktopSidebar.addListener(placeSidebarToggle);
+        }
+    }
+
     document.addEventListener('keydown', function (e) {
         if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k') {
             return;

@@ -7,6 +7,7 @@ use App\Models\Contract;
 use App\Models\Employee;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
+use Illuminate\Validation\ValidationException;
 
 class ContractController extends Controller
 {
@@ -41,10 +42,7 @@ class ContractController extends Controller
     {
         $validated = $this->validateContract($request);
         
-        $errorNegocio = $this->checkBusinessRules($validated);
-        if ($errorNegocio) {
-            return response()->json(['errors' => $errorNegocio], 422);
-        }
+        $this->assertBusinessRules($validated);
 
         $contract = Contract::create($validated);
 
@@ -75,10 +73,7 @@ class ContractController extends Controller
         $contract = Contract::findOrFail($id);
         $validated = $this->validateContract($request);
         
-        $errorNegocio = $this->checkBusinessRules($validated, $contract->id);
-        if ($errorNegocio) {
-            return response()->json(['errors' => $errorNegocio], 422);
-        }
+        $this->assertBusinessRules($validated, $contract->id);
 
         $contract->update($validated);
 
@@ -92,7 +87,11 @@ class ContractController extends Controller
     public function destroy(string $id)
     {
         $contract = Contract::findOrFail($id);
-        
+
+        if ($contract->is_active) {
+            return $this->failDelete('No se puede eliminar un contrato activo. Desactívelo primero.', 'admin.contracts.index');
+        }
+
         // En lugar de borrar físicamente, la guía indica "desactivarlos" o eliminarlos según la interfaz.
         // Haremos un borrado físico, pero asegurándonos de que no rompa historial.
         $contract->delete();
@@ -110,10 +109,16 @@ class ContractController extends Controller
         $validated = $request->validate([
             'employee_id' => 'required|exists:employees,id',
             'type' => 'required|in:Permanente,Nombrado,Eventual',
-            'start_date' => 'required|date',
+            'start_date' => 'required|date|after:2000-01-01',
             // La fecha de finalización es obligatoria solo si es Eventual y debe ser posterior al inicio
-            'end_date' => 'nullable|required_if:type,Eventual|date|after_or_equal:start_date',
-            'salary' => 'required|numeric|min:0',
+            'end_date' => 'nullable|required_if:type,Eventual|date|after:start_date',
+            'salary' => 'required|numeric|gt:0|max:99999.99',
+        ], [
+            'end_date.required_if' => 'El contrato eventual requiere fecha de finalización.',
+            'end_date.after' => 'La fecha de finalización debe ser posterior a la fecha de inicio.',
+            'salary.gt' => 'El salario debe ser mayor que cero.',
+            'salary.max' => 'El salario no puede superar S/ 99,999.99.',
+            'start_date.after' => 'La fecha de inicio no es válida.',
         ]);
 
         // Los toggle/checkbox de HTML envían 'on' si están marcados o no se envían si no lo están
@@ -127,8 +132,28 @@ class ContractController extends Controller
         return $validated;
     }
 
+    /** Lanza ValidationException (422) si el contrato incumple alguna regla de negocio. */
+    private function assertBusinessRules(array $validated, ?int $contractId = null): void
+    {
+        $errors = $this->checkBusinessRules($validated, $contractId);
+
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
     private function checkBusinessRules(array $validated, ?int $contractId = null): ?array
     {
+        // 0. Reglas básicas: personal activo y contrato vencido no puede quedar activo
+        $employee = Employee::find($validated['employee_id']);
+        if ($employee && $employee->status !== 'Activo' && ($contractId === null || $validated['is_active'])) {
+            return ['employee_id' => ['No se puede contratar a personal inactivo.']];
+        }
+
+        if ($validated['is_active'] && ! empty($validated['end_date']) && Carbon::parse($validated['end_date'])->lt(today())) {
+            return ['is_active' => ['El contrato ya venció; no puede marcarse como activo.']];
+        }
+
         // 1. Regla: Una persona no puede tener más de 1 contrato activo al mismo tiempo
         if ($validated['is_active']) {
             $query = Contract::where('employee_id', $validated['employee_id'])
@@ -157,12 +182,13 @@ class ContractController extends Controller
             $lastEventual = $query->first();
 
             if ($lastEventual) {
-                $minStartDate = $lastEventual->end_date->copy()->addMonths(2);
+                $gapMonths = (int) config('rsu.contracts.temporary_gap_months', 2);
+                $minStartDate = $lastEventual->end_date->copy()->addMonths($gapMonths);
                 $newStartDate = Carbon::parse($validated['start_date']);
 
                 if ($newStartDate->startOfDay() < $minStartDate->startOfDay()) {
                     return ['start_date' => [
-                        'Según las normativas, deben transcurrir al menos 2 meses tras finalizar un contrato eventual. ' . 
+                        'Según las normativas, deben transcurrir al menos ' . $gapMonths . ' meses tras finalizar un contrato eventual. ' . 
                         'Último cese: ' . $lastEventual->end_date->format('d/m/Y') . '. ' .
                         'Disponible desde: ' . $minStartDate->format('d/m/Y') . '.'
                     ]];

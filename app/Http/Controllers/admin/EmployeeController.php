@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class EmployeeController extends Controller
 {
@@ -35,31 +36,14 @@ class EmployeeController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'employee_type_id' => 'required|exists:employee_types,id',
-            'dni' => 'required|numeric|digits:8|unique:employees,dni',
-            'license' => ['nullable', 'regex:/^[A-Za-z]\d{8}$/'],
-            'names' => 'required|string|max:100',
-            'last_names' => 'required|string|max:100',
-            'birth_date' => 'required|date',
-            'phone' => ['nullable', 'regex:/^9\d{8}$/'], // Validación: Empieza con 9 y tiene 8 dígitos más
-            'email' => 'required|email|max:150|unique:employees,email',
-            'password' => 'required|string|min:6',
-            'address' => 'required|string|max:255',
-            'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048',
-        ], $this->getValidationMessages());
-
-        $type = EmployeeType::find($validated['employee_type_id']);
-        if (strtolower($type->name) === 'conductor' && empty($validated['license'])) {
-            return response()->json(['errors' => ['license' => ['El personal de tipo Conductor debe registrar su número de licencia.']]], 422);
-        }
+        $validated = $this->validateEmployee($request);
 
         $photo = $this->storePhoto($request);
 
         $employee = Employee::create([
             'employee_type_id' => $validated['employee_type_id'],
             'dni' => $validated['dni'],
-            'license' => strtolower($type->name) === 'conductor' ? strtoupper($validated['license']) : null,
+            'license' => $validated['license'],
             'names' => $validated['names'],
             'last_names' => $validated['last_names'],
             'birth_date' => $validated['birth_date'],
@@ -93,25 +77,7 @@ class EmployeeController extends Controller
     {
         $employee = Employee::findOrFail($id);
 
-        $validated = $request->validate([
-            'employee_type_id' => 'required|exists:employee_types,id',
-            'dni' => ['required', 'numeric', 'digits:8', \Illuminate\Validation\Rule::unique('employees')->ignore($employee->id)],
-            'license' => ['nullable', 'regex:/^[A-Za-z]\d{8}$/'],
-            'names' => 'required|string|max:100',
-            'last_names' => 'required|string|max:100',
-            'birth_date' => 'required|date',
-            'phone' => ['nullable', 'regex:/^9\d{8}$/'], // Validación: Empieza con 9 y tiene 8 dígitos más
-            'email' => ['required', 'email', 'max:150', \Illuminate\Validation\Rule::unique('employees')->ignore($employee->id)],
-            'password' => 'nullable|string|min:6',
-            'address' => 'required|string|max:255',
-            'status' => 'required|in:Activo,Inactivo',
-            'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048',
-        ], $this->getValidationMessages());
-
-        $type = EmployeeType::find($validated['employee_type_id']);
-        if (strtolower($type->name) === 'conductor' && empty($validated['license'])) {
-            return response()->json(['errors' => ['license' => ['El personal de tipo Conductor debe registrar su número de licencia.']]], 422);
-        }
+        $validated = $this->validateEmployee($request, $employee);
 
         $photo = $employee->photo;
         if ($request->hasFile('photo')) {
@@ -122,7 +88,7 @@ class EmployeeController extends Controller
         $dataToUpdate = [
             'employee_type_id' => $validated['employee_type_id'],
             'dni' => $validated['dni'],
-            'license' => strtolower($type->name) === 'conductor' ? strtoupper($validated['license']) : null,
+            'license' => $validated['license'],
             'names' => $validated['names'],
             'last_names' => $validated['last_names'],
             'birth_date' => $validated['birth_date'],
@@ -148,6 +114,11 @@ class EmployeeController extends Controller
     public function changeStatus(Request $request, string $id)
     {
         $employee = Employee::findOrFail($id);
+
+        if ($employee->contracts()->where('is_active', true)->exists()) {
+            return $this->failDelete('El personal tiene un contrato activo. Desactive primero su contrato para darlo de baja.', 'admin.employees.index');
+        }
+
         $employee->update(['status' => 'Inactivo']);
 
         if ($request->ajax() || $request->wantsJson()) {
@@ -158,8 +129,12 @@ class EmployeeController extends Controller
 
     public function destroy(string $id)
     {
-        $employee = Employee::findOrFail($id);
-        
+        $employee = Employee::withCount(['contracts', 'attendances'])->findOrFail($id);
+
+        if ($employee->contracts_count > 0 || $employee->attendances_count > 0) {
+            return response()->json(['message' => 'No se puede eliminar: el personal tiene contratos o asistencias registradas. Dé de baja al personal en su lugar.'], 422);
+        }
+
         try {
             $this->deleteStoredPhoto($employee->photo);
             $employee->delete();
@@ -171,6 +146,79 @@ class EmployeeController extends Controller
         }
 
         return response()->json(['message' => 'Personal eliminado correctamente']);
+    }
+
+    /**
+     * Reglas de validación compartidas por registro y edición de personal.
+     * Devuelve los datos validados y normalizados (licencia solo para conductores).
+     */
+    private function validateEmployee(Request $request, ?Employee $current = null): array
+    {
+        $request->merge([
+            'dni' => trim((string) $request->input('dni')),
+            'email' => strtolower(trim((string) $request->input('email'))),
+            'license' => strtoupper(trim((string) $request->input('license'))) ?: null,
+            'phone' => preg_replace('/\s+/', '', (string) $request->input('phone')) ?: null,
+        ]);
+
+        $ignoreId = $current?->id;
+        $type = EmployeeType::find($request->input('employee_type_id'));
+        $isDriver = $type !== null && strtolower($type->name) === 'conductor';
+        $minAge = (int) config('rsu.staff.min_age', 18);
+
+        $rules = [
+            'employee_type_id' => ['required', 'exists:employee_types,id'],
+            'dni' => ['required', 'digits:8', Rule::unique('employees', 'dni')->ignore($ignoreId)],
+            'license' => [
+                Rule::requiredIf($isDriver),
+                'nullable',
+                'regex:/^[A-Z]\d{8}$/',
+                Rule::unique('employees', 'license')->ignore($ignoreId),
+            ],
+            'names' => ['required', 'string', 'max:100', "regex:/^[\pL\s'.\-]+$/u"],
+            'last_names' => ['required', 'string', 'max:100', "regex:/^[\pL\s'.\-]+$/u"],
+            'birth_date' => ['required', 'date', 'after:1940-01-01', 'before_or_equal:'.now()->subYears($minAge)->toDateString()],
+            'phone' => ['nullable', 'regex:/^9\d{8}$/'],
+            'email' => ['required', 'email:rfc', 'max:150', Rule::unique('employees', 'email')->ignore($ignoreId)],
+            'password' => [$current ? 'nullable' : 'required', 'string', 'min:6', 'max:60'],
+            'address' => ['required', 'string', 'min:10', 'max:255'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ];
+
+        if ($current) {
+            $rules['status'] = ['required', 'in:Activo,Inactivo'];
+        }
+
+        $validated = $request->validate($rules, [
+            'dni.digits' => 'El DNI debe tener exactamente 8 dígitos.',
+            'dni.unique' => 'Ya existe personal registrado con ese DNI.',
+            'license.required' => 'El personal de tipo Conductor debe registrar su número de licencia.',
+            'license.regex' => 'La licencia debe tener una letra seguida de 8 dígitos (ej. Q12345678).',
+            'license.unique' => 'Esa licencia ya está registrada en otro personal.',
+            'names.regex' => 'Los nombres solo pueden contener letras y espacios.',
+            'last_names.regex' => 'Los apellidos solo pueden contener letras y espacios.',
+            'birth_date.before_or_equal' => 'El personal debe ser mayor de '.$minAge.' años.',
+            'birth_date.after' => 'La fecha de nacimiento no es válida.',
+            'phone.regex' => 'El teléfono debe tener 9 dígitos y empezar con 9 (ej. 987654321).',
+            'email.unique' => 'Ya existe personal registrado con ese correo.',
+            'address.min' => 'La dirección debe tener al menos 10 caracteres.',
+            'photo.image' => 'La foto debe ser una imagen válida.',
+            'photo.max' => 'La foto no puede pesar más de 2 MB.',
+        ]);
+
+        // La licencia solo aplica a conductores.
+        if (! $isDriver) {
+            $validated['license'] = null;
+        }
+
+        // No se puede inactivar a quien tiene un contrato activo: se avisa en lugar de dejar inconsistencias.
+        if ($current && ($validated['status'] ?? null) === 'Inactivo' && $current->contracts()->where('is_active', true)->exists()) {
+            throw ValidationException::withMessages([
+                'status' => 'El personal tiene un contrato activo. Desactive primero su contrato para poder inactivarlo.',
+            ]);
+        }
+
+        return $validated;
     }
 
     private function storePhoto(Request $request): string

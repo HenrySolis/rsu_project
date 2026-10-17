@@ -78,11 +78,11 @@ return [
     */
 
     'logo' => '<span class="d-inline-block lh-sm"><span class="fw-bold">RSU</span>Project<br><small class="text-secondary fw-normal" style="font-size:11px;">Gestión de Vehículos</small></span>',
-    'logo_img' => 'vendor/adminlte/dist/assets/img/AdminLTELogo.png',
-    'logo_img_class' => 'brand-image opacity-75 shadow',
+    'logo_img' => 'images/logo-rsu.svg',
+    'logo_img_class' => 'brand-image rounded-3 shadow',
     'logo_img_xl' => null,
     'logo_img_xl_class' => 'brand-image-xs opacity-75',
-    'logo_img_alt' => 'Admin Logo',
+    'logo_img_alt' => 'Logo RSU',
 
     /*
     |--------------------------------------------------------------------------
@@ -100,7 +100,7 @@ return [
     'auth_logo' => [
         'enabled' => false,
         'img' => [
-            'path' => 'vendor/adminlte/dist/assets/img/AdminLTELogo.png',
+            'path' => '/public/images/logo-rsu.svg',
             'alt' => 'Auth Logo',
             'class' => '',
             'width' => 50,
@@ -136,8 +136,8 @@ return [
         'enabled' => true,
         'mode' => 'fullscreen',
         'img' => [
-            'path' => 'vendor/adminlte/dist/assets/img/AdminLTELogo.png',
-            'alt' => 'AdminLTE Preloader Image',
+            'path' => 'images/logo-rsu.svg',
+            'alt' => 'Cargando',
             'effect' => 'animation__shake',
             'width' => 60,
             'height' => 60,
@@ -848,6 +848,22 @@ return [
             'text'  => 'Asistencias',
             'route' => 'admin.attendances.index',
             'icon'  => 'bi bi-calendar2-check',
+        ],
+        [
+            'text'  => 'Vacaciones',
+            'route' => 'admin.vacations.index',
+            'icon'  => 'bi bi-airplane',
+        ],
+        ['header' => 'PROGRAMACIÓN'],
+        [
+            'text'  => 'Turnos',
+            'route' => 'admin.shifts.index',
+            'icon'  => 'bi bi-clock-history',
+        ],
+        [
+            'text'  => 'Zonas',
+            'route' => 'admin.zones.index',
+            'icon'  => 'bi bi-geo-alt',
         ],
         ['header' => 'CONFIGURACIÓN'],
         [

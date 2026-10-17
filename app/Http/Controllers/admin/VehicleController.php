@@ -158,15 +158,20 @@ class VehicleController extends Controller
 
     private function validateVehicle(Request $request, ?int $ignoreId = null): array
     {
+        $request->merge(['code' => strtoupper(trim((string) $request->input('code')))]);
+
+        $minYear = (int) config('rsu.vehicles.min_year', 1990);
+        $maxYear = (int) now()->year + 1;
+
         return $request->validate([
-            'code' => ['required', 'string', 'max:50', Rule::unique('vehicles', 'code')->ignore($ignoreId)],
+            'code' => ['required', 'string', 'max:50', 'regex:/^[A-Z0-9\-_]+$/', Rule::unique('vehicles', 'code')->ignore($ignoreId)],
             'name' => 'required|string|max:100',
-            'year' => 'required|integer|min:1950|max:2100',
-            'load_capacity' => 'required|integer|min:0',
-            'fuel_capacity' => 'required|integer|min:0',
-            'compact_capacity' => 'required|integer|min:0',
-            'occupant_capacity' => 'required|integer|min:1|max:60',
-            'description' => 'nullable|string',
+            'year' => 'required|integer|between:'.$minYear.','.$maxYear,
+            'load_capacity' => 'required|integer|min:1|max:999999',
+            'fuel_capacity' => 'required|integer|min:1|max:999999',
+            'compact_capacity' => 'required|integer|min:0|max:999999',
+            'occupant_capacity' => 'required|integer|between:1,10',
+            'description' => 'nullable|string|max:500',
             'type_id' => 'required|exists:vehicletypes,id',
             'brand_id' => 'required|exists:brands,id',
             'model_id' => [
@@ -174,7 +179,15 @@ class VehicleController extends Controller
                 Rule::exists('brandmodels', 'id')->where(fn ($query) => $query->where('brand_id', $request->brand_id)),
             ],
             'color_id' => 'required|exists:colors,id',
-        ] + $this->imageRules());
+        ] + $this->imageRules(), [
+            'code.regex' => 'El código solo puede contener letras, números, guiones y guiones bajos.',
+            'code.unique' => 'Ya existe un vehículo con ese código.',
+            'year.between' => 'El año debe estar entre '.$minYear.' y '.$maxYear.'.',
+            'load_capacity.min' => 'La capacidad de carga debe ser mayor que cero.',
+            'fuel_capacity.min' => 'La capacidad de combustible debe ser mayor que cero.',
+            'occupant_capacity.between' => 'La capacidad de personas debe estar entre 1 y 10.',
+            'model_id.exists' => 'El modelo seleccionado no pertenece a la marca elegida.',
+        ]);
     }
 
     private function payload(Vehicle $vehicle): array

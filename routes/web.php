@@ -10,6 +10,9 @@ use App\Http\Controllers\admin\EmployeeTypeController;
 use App\Http\Controllers\admin\EmployeeController;
 use App\Http\Controllers\admin\ContractController;
 use App\Http\Controllers\admin\AttendanceController;
+use App\Http\Controllers\admin\VacationController;
+use App\Http\Controllers\admin\ShiftController;
+use App\Http\Controllers\admin\ZoneController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/admin');
@@ -44,4 +47,11 @@ Route::middleware([
     Route::get('attendances/kiosk', [AttendanceController::class, 'kiosk'])->name('admin.attendances.kiosk');
     Route::post('attendances/kiosk', [AttendanceController::class, 'processKiosk'])->name('admin.attendances.kiosk.process');
     Route::resource('attendances', AttendanceController::class)->names('admin.attendances');
+    Route::patch('vacations/{vacation}/approve', [VacationController::class, 'approve'])->name('admin.vacations.approve');
+    Route::patch('vacations/{vacation}/reject', [VacationController::class, 'reject'])->name('admin.vacations.reject');
+    Route::resource('vacations', VacationController::class)->except(['show'])->names('admin.vacations');
+    Route::resource('shifts', ShiftController::class)->except(['show'])->names('admin.shifts');
+    Route::get('zones/map', [ZoneController::class, 'map'])->name('admin.zones.map');
+    Route::get('zones/{zone}/perimeter', [ZoneController::class, 'perimeter'])->name('admin.zones.perimeter');
+    Route::resource('zones', ZoneController::class)->except(['show'])->names('admin.zones');
 });

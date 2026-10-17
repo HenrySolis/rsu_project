@@ -41,7 +41,7 @@ class BrandController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:100|unique:brands,name',
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:500',
             'logo' => 'nullable|file|mimes:jpg,jpeg,png,webp,gif,svg|max:2048',
         ]);
 
@@ -90,7 +90,7 @@ class BrandController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:100|unique:brands,name,'.$brand->id,
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:500',
             'logo' => 'nullable|file|mimes:jpg,jpeg,png,webp,gif,svg|max:2048',
         ]);
 
@@ -122,7 +122,16 @@ class BrandController extends Controller
      */
     public function destroy(string $id)
     {
-        $brand = Brand::findOrFail($id);
+        $brand = Brand::withCount(['brandModels', 'vehicles'])->findOrFail($id);
+
+        if ($brand->vehicles_count > 0) {
+            return $this->failDelete('No se puede eliminar la marca porque tiene vehículos asignados.', 'admin.brands.index');
+        }
+
+        if ($brand->brand_models_count > 0) {
+            return $this->failDelete('No se puede eliminar la marca porque tiene modelos registrados. Elimine primero sus modelos.', 'admin.brands.index');
+        }
+
         $this->deleteStoredLogo($brand->logo);
         $brand->delete();
 

@@ -13,4 +13,9 @@ class Brand extends Model
     {
         return $this->hasMany(BrandModel::class);
     }
+
+    public function vehicles(): HasMany
+    {
+        return $this->hasMany(Vehicle::class);
+    }
 }
