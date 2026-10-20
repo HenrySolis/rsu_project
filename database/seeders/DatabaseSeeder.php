@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->call([
+            UbigeoSeeder::class,
             BrandSeeder::class,
             BrandModelSeeder::class,
             VehicleTypeSeeder::class,

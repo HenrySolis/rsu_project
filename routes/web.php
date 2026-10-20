@@ -1,15 +1,19 @@
 <?php
 
 use App\Http\Controllers\admin\AdminController;
+use App\Http\Controllers\admin\AttendanceController;
 use App\Http\Controllers\admin\BrandController;
 use App\Http\Controllers\admin\BrandModelController;
 use App\Http\Controllers\admin\ColorController;
+use App\Http\Controllers\admin\ContractController;
+use App\Http\Controllers\admin\EmployeeController;
+use App\Http\Controllers\admin\EmployeeTypeController;
+use App\Http\Controllers\admin\ShiftController;
+use App\Http\Controllers\admin\UbigeoController;
+use App\Http\Controllers\admin\VacationRequestController;
 use App\Http\Controllers\admin\VehicleController;
 use App\Http\Controllers\admin\VehicleTypeController;
-use App\Http\Controllers\admin\EmployeeTypeController;
-use App\Http\Controllers\admin\EmployeeController;
-use App\Http\Controllers\admin\ContractController;
-use App\Http\Controllers\admin\AttendanceController;
+use App\Http\Controllers\admin\ZoneController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/admin');
@@ -44,4 +48,13 @@ Route::middleware([
     Route::get('attendances/kiosk', [AttendanceController::class, 'kiosk'])->name('admin.attendances.kiosk');
     Route::post('attendances/kiosk', [AttendanceController::class, 'processKiosk'])->name('admin.attendances.kiosk.process');
     Route::resource('attendances', AttendanceController::class)->names('admin.attendances');
+    Route::patch('vacations/{vacation}/approve', [VacationRequestController::class, 'approve'])->name('admin.vacations.approve');
+    Route::patch('vacations/{vacation}/reject', [VacationRequestController::class, 'reject'])->name('admin.vacations.reject');
+    Route::resource('vacations', VacationRequestController::class)->names('admin.vacations')->except(['show']);
+    Route::resource('shifts', ShiftController::class)->names('admin.shifts')->except(['show']);
+    Route::get('zones/map', [ZoneController::class, 'mapOverview'])->name('admin.zones.map');
+    Route::get('ubigeo/departments', [UbigeoController::class, 'departments'])->name('admin.ubigeo.departments');
+    Route::get('ubigeo/departments/{department}/provinces', [UbigeoController::class, 'provinces'])->name('admin.ubigeo.provinces');
+    Route::get('ubigeo/provinces/{province}/districts', [UbigeoController::class, 'districts'])->name('admin.ubigeo.districts');
+    Route::resource('zones', ZoneController::class)->names('admin.zones');
 });
