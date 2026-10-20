@@ -830,24 +830,40 @@ return [
         ],
         ['header' => 'GESTIÓN DE PERSONAL'],
         [
-            'text'  => 'Tipos de personal',
+            'text' => 'Tipos de personal',
             'route' => 'admin.employeetypes.index',
-            'icon'  => 'bi bi-person-badge',
+            'icon' => 'bi bi-person-badge',
         ],
         [
-            'text'  => 'Personal',
+            'text' => 'Personal',
             'route' => 'admin.employees.index',
-            'icon'  => 'bi bi-person-vcard',
+            'icon' => 'bi bi-person-vcard',
         ],
         [
-            'text'  => 'Contratos',
+            'text' => 'Contratos',
             'route' => 'admin.contracts.index',
-            'icon'  => 'bi bi-file-earmark-text',
+            'icon' => 'bi bi-file-earmark-text',
         ],
         [
-            'text'  => 'Asistencias',
+            'text' => 'Vacaciones',
+            'route' => 'admin.vacations.index',
+            'icon' => 'bi bi-airplane',
+        ],
+        [
+            'text' => 'Asistencias',
             'route' => 'admin.attendances.index',
-            'icon'  => 'bi bi-calendar2-check',
+            'icon' => 'bi bi-calendar2-check',
+        ],
+        ['header' => 'PROGRAMACIÓN'],
+        [
+            'text' => 'Turnos',
+            'route' => 'admin.shifts.index',
+            'icon' => 'bi bi-clock',
+        ],
+        [
+            'text' => 'Zonas',
+            'route' => 'admin.zones.index',
+            'icon' => 'bi bi-geo-alt',
         ],
         ['header' => 'CONFIGURACIÓN'],
         [

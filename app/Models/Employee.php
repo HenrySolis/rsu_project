@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Employee extends Model
 {
@@ -19,7 +20,7 @@ class Employee extends Model
         'password',
         'address',
         'status',
-        'photo'
+        'photo',
     ];
 
     protected $hidden = [
@@ -29,5 +30,15 @@ class Employee extends Model
     public function employeeType(): BelongsTo
     {
         return $this->belongsTo(EmployeeType::class);
+    }
+
+    public function contracts(): HasMany
+    {
+        return $this->hasMany(Contract::class);
+    }
+
+    public function vacationRequests(): HasMany
+    {
+        return $this->hasMany(VacationRequest::class);
     }
 }
