@@ -861,6 +861,24 @@ return [
             'icon' => 'bi bi-clock',
         ],
         [
+            'text' => 'Feriados',
+            'route' => 'admin.holidays.index',
+            'icon' => 'bi bi-calendar-event',
+            'active' => ['admin/holidays*'],
+        ],
+        [
+            'text' => 'Grupos de Personal',
+            'route' => 'admin.staff-groups.index',
+            'icon' => 'bi bi-people-fill',
+            'active' => ['admin/staff-groups*'],
+        ],
+        [
+            'text' => 'Programaciones',
+            'route' => 'admin.schedules.index',
+            'icon' => 'bi bi-calendar2-week',
+            'active' => ['admin/schedules*'],
+        ],
+        [
             'text' => 'Zonas',
             'route' => 'admin.zones.index',
             'icon' => 'bi bi-geo-alt',

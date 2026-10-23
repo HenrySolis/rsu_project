@@ -71,12 +71,13 @@
                 <i class="bi bi-arrow-counterclockwise"></i> Limpiar mapa y coordenadas
             </button>
         </div>
+        <div id="zoneMapUsedLegend" class="zone-map-used-legend mb-2" aria-live="polite"></div>
         <div
             id="zoneMap"
             class="zone-map zone-map-editor"
             data-reference-zones="{{ json_encode($referenceZones ?? []) }}"
             data-current-coordinates="{{ json_encode($zone->coordinates ?? []) }}"
             aria-label="Mapa interactivo del perímetro de la zona"></div>
-        <small class="text-muted d-block mt-1">Selecciona el icono de polígono del mapa y marca los vértices; termina haciendo clic en el primer punto.</small>
+        <small class="text-muted d-block mt-1">Las áreas de colores indican zonas ya utilizadas. Dibuja el nuevo perímetro en un espacio libre usando el icono de polígono.</small>
     </div>
 </div>
