@@ -7,7 +7,7 @@
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h4 class="mb-0">Lista de Zonas</h4>
             <div class="d-flex gap-2">
-                <a href="{{ route('admin.zones.map') }}" class="btn btn-success" target="_blank">
+                <a href="{{ route('admin.zones.map') }}" class="btn btn-success">
                     <i class="bi bi-map"></i> Ver Mapa de Zonas
                 </a>
                 <button type="button" class="btn btn-info text-white" id="btnNuevo">
@@ -104,6 +104,55 @@
             min-height: 360px;
         }
 
+        .zone-map-used-legend {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px 12px;
+            padding: 10px 12px;
+            border: 1px solid #dbeafe;
+            border-radius: 6px;
+            background: #f8fbff;
+            font-size: 0.82rem;
+        }
+
+        .zone-map-used-legend:empty {
+            display: none;
+        }
+
+        .zone-map-used-legend-title {
+            font-weight: 800;
+            color: #073b67;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            font-size: 0.72rem;
+        }
+
+        .zone-used-legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            font-weight: 600;
+            color: #334155;
+        }
+
+        .zone-used-swatch {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+            border: 1px solid rgba(15, 23, 42, 0.15);
+            flex-shrink: 0;
+        }
+
+        .zone-used-leaflet-popup .leaflet-popup-content {
+            margin: 10px 12px;
+            line-height: 1.35;
+        }
+
         .zone-viewer-layout {
             display: grid;
             grid-template-columns: minmax(190px, 260px) minmax(0, 1fr);
@@ -159,6 +208,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.1.0-rc.0/js/select2.min.js"></script>
+    <script src="{{ asset('js/zones-map-layers.js') }}?v={{ filemtime(public_path('js/zones-map-layers.js')) }}"></script>
     <script>
         function zoneErrorMessage(error) {
             var response = error.responseJSON || {};
@@ -303,10 +353,11 @@
             var points = validCoordinateRows();
             if (points.length >= 3) {
                 editorPolygon = L.polygon(points.map(function(point) { return [point.latitude, point.longitude]; }), {
-                    color: '#c2413b',
-                    weight: 3,
+                    color: '#b91c1c',
+                    weight: 4,
                     fillColor: '#ef4444',
-                    fillOpacity: 0.2
+                    fillOpacity: 0.28,
+                    dashArray: '1'
                 }).addTo(editorLayer);
                 if (fit) editorMap.fitBounds(editorPolygon.getBounds(), { padding: [18, 18], maxZoom: 16 });
             } else {
@@ -342,33 +393,32 @@
                 references = [];
             }
 
-            editorMap = L.map($mapElement[0]).setView([-6.77, -79.84], 13);
+            editorMap = L.map($mapElement[0]).setView([-6.7535, -79.8435], 14);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19,
                 attribution: '&copy; OpenStreetMap contributors'
             }).addTo(editorMap);
 
-            var bounds = [];
-            references.forEach(function(zone) {
-                var points = (zone.coordinates || []).map(function(point) { return [point.latitude, point.longitude]; });
-                if (points.length < 3) return;
-                var reference = L.polygon(points, {
-                    color: zone.status === 'Activo' ? '#64748b' : '#94a3b8',
-                    weight: 2,
-                    dashArray: '5 5',
-                    fillOpacity: 0.06
-                }).addTo(editorMap);
-                reference.bindTooltip(escapeZoneHtml(zone.name));
-                bounds.push(reference.getBounds());
-            });
+            var bounds = window.RsuZoneMapLayers
+                ? window.RsuZoneMapLayers.addUsedZoneLayers(editorMap, references, escapeZoneHtml)
+                : [];
+
+            var $legend = $('#zoneMapUsedLegend');
+            if ($legend.length && window.RsuZoneMapLayers) {
+                var legendItems = window.RsuZoneMapLayers.legendHtml(references, escapeZoneHtml);
+                $legend.html(legendItems
+                    ? '<span class="zone-map-used-legend-title">Zonas ya utilizadas</span>' + legendItems
+                    : '');
+            }
 
             editorLayer = new L.FeatureGroup().addTo(editorMap);
             if (currentCoordinates.length >= 3) {
                 editorPolygon = L.polygon(currentCoordinates.map(function(point) { return [point.latitude, point.longitude]; }), {
-                    color: '#c2413b',
-                    weight: 3,
+                    color: '#b91c1c',
+                    weight: 4,
                     fillColor: '#ef4444',
-                    fillOpacity: 0.2
+                    fillOpacity: 0.28,
+                    dashArray: '1'
                 }).addTo(editorLayer);
                 bounds.push(editorPolygon.getBounds());
             }
@@ -385,7 +435,7 @@
             editorMap.addControl(new L.Control.Draw({
                 position: 'topleft',
                 draw: {
-                    polygon: { allowIntersection: false, showArea: true, shapeOptions: { color: '#c2413b', fillOpacity: 0.2 } },
+                    polygon: { allowIntersection: false, showArea: true, shapeOptions: { color: '#b91c1c', weight: 4, fillColor: '#ef4444', fillOpacity: 0.28 } },
                     polyline: false,
                     rectangle: false,
                     circle: false,
@@ -483,19 +533,9 @@
                 maxZoom: 19,
                 attribution: '&copy; OpenStreetMap contributors'
             }).addTo(map);
-            var bounds = [];
-            (references || []).forEach(function(reference) {
-                var points = (reference.coordinates || []).map(function(point) { return [point.latitude, point.longitude]; });
-                if (points.length < 3) return;
-                var polygon = L.polygon(points, {
-                    color: reference.status === 'Activo' ? '#64748b' : '#94a3b8',
-                    weight: 2,
-                    dashArray: '5 5',
-                    fillOpacity: 0.05
-                }).addTo(map);
-                polygon.bindTooltip(escapeZoneHtml(reference.name));
-                bounds.push(polygon.getBounds());
-            });
+            var bounds = window.RsuZoneMapLayers
+                ? window.RsuZoneMapLayers.addUsedZoneLayers(map, references || [], escapeZoneHtml)
+                : [];
             var zonePoints = (zone.coordinates || []).map(function(point) { return [point.latitude, point.longitude]; });
             if (zonePoints.length >= 3) {
                 var selected = L.polygon(zonePoints, {

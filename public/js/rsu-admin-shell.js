@@ -1,3 +1,11 @@
+window.rsuValidationMessage = function (response) {
+    response = response || {};
+    if (response.errors) {
+        return Object.values(response.errors).flat().join('\n');
+    }
+    return response.message || 'Ocurrió un error inesperado.';
+};
+
 (function () {
     document.addEventListener('keydown', function (e) {
         if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k') {

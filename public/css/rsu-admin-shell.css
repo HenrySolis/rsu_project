@@ -138,3 +138,30 @@
         display: none;
     }
 }
+
+/* Modales: fondo claro y semitransparente en todo el panel admin */
+.modal-backdrop {
+    --bs-backdrop-bg: rgba(148, 163, 184, 0.16);
+    --bs-backdrop-opacity: 1;
+    background-color: rgba(148, 163, 184, 0.16) !important;
+    backdrop-filter: blur(2px);
+}
+
+.modal-backdrop.show {
+    opacity: 1 !important;
+}
+
+[data-bs-theme="dark"] .modal-backdrop {
+    --bs-backdrop-bg: rgba(15, 23, 42, 0.28);
+    background-color: rgba(15, 23, 42, 0.28) !important;
+}
+
+.modal.show .modal-content {
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.16);
+}
+
+[data-bs-theme="dark"] .modal.show .modal-content {
+    border-color: #334155;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+}

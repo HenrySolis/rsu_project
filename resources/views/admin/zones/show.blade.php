@@ -32,6 +32,7 @@
 
 @section('js')
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{{ asset('js/zones-map-layers.js') }}?v={{ filemtime(public_path('js/zones-map-layers.js')) }}"></script>
     <script>
         (function() {
             var element = document.getElementById('singleZoneMap');
@@ -39,21 +40,21 @@
                 element.textContent = 'No se pudo cargar el mapa. Verifique su conexión e inténtelo de nuevo.';
                 return;
             }
+            function escapeHtml(value) {
+                var node = document.createElement('div');
+                node.textContent = value == null ? '' : String(value);
+                return node.innerHTML;
+            }
             var zone = JSON.parse(element.dataset.zone || '{}');
             var references = JSON.parse(element.dataset.referenceZones || '[]');
-            var map = L.map(element).setView([-6.77, -79.84], 13);
+            var map = L.map(element).setView([-6.7535, -79.8435], 14);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19,
                 attribution: '&copy; OpenStreetMap contributors'
             }).addTo(map);
-            var bounds = [];
-            references.forEach(function(reference) {
-                var points = (reference.coordinates || []).map(function(point) { return [point.latitude, point.longitude]; });
-                if (points.length < 3) return;
-                var polygon = L.polygon(points, { color: '#64748b', weight: 2, dashArray: '5 5', fillOpacity: 0.05 }).addTo(map);
-                polygon.bindTooltip(reference.name);
-                bounds.push(polygon.getBounds());
-            });
+            var bounds = window.RsuZoneMapLayers
+                ? window.RsuZoneMapLayers.addUsedZoneLayers(map, references, escapeHtml)
+                : [];
             var points = (zone.coordinates || []).map(function(point) { return [point.latitude, point.longitude]; });
             if (points.length >= 3) {
                 var selected = L.polygon(points, { color: '#2563eb', weight: 3, fillColor: '#60a5fa', fillOpacity: 0.32 }).addTo(map);

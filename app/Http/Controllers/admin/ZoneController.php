@@ -26,8 +26,23 @@ class ZoneController extends Controller
 
     public function mapOverview()
     {
+        $defaultDistrict = $this->resolveDefaultDistrict();
+
+        $districtCode = $defaultDistrict?->code ?? config('zones.default_district_code', '140105');
+
         return view('admin.zones.map-overview', [
-            'zones' => Zone::orderBy('name')->get()->map(fn (Zone $zone) => $this->payload($zone)),
+            'zones' => Zone::with('ubigeoDistrict')->orderBy('name')->get()->map(fn (Zone $zone) => $this->payload($zone)),
+            'departments' => UbigeoDepartment::orderBy('name')->get(['id', 'name']),
+            'defaultDepartmentId' => $defaultDistrict?->department_id,
+            'defaultProvinceId' => $defaultDistrict?->province_id,
+            'defaultDistrictId' => $defaultDistrict?->id,
+            'defaultDistrictCode' => $districtCode,
+            'districtBoundaries' => config('zones.district_boundaries', []),
+            'defaultMapView' => config('zones.default_map_view', [
+                'latitude' => -6.7535,
+                'longitude' => -79.8435,
+                'zoom' => 14,
+            ]),
         ]);
     }
 
@@ -35,10 +50,27 @@ class ZoneController extends Controller
     {
         $referenceZones = Zone::all(['id', 'name', 'status', 'coordinates']);
         $departments = UbigeoDepartment::orderBy('name')->get(['id', 'name', 'code']);
-        $provinces = collect();
-        $districts = collect();
+        $defaultDistrict = $this->resolveDefaultDistrict();
 
-        return view('admin.zones.create', compact('referenceZones', 'departments', 'provinces', 'districts'));
+        $departmentId = $defaultDistrict?->department_id;
+        $provinceId = $defaultDistrict?->province_id;
+        $districtId = $defaultDistrict?->id;
+        $provinces = $departmentId
+            ? UbigeoProvince::where('department_id', $departmentId)->orderBy('name')->get(['id', 'name', 'code'])
+            : collect();
+        $districts = $provinceId
+            ? UbigeoDistrict::where('province_id', $provinceId)->orderBy('name')->get(['id', 'name', 'code'])
+            : collect();
+
+        return view('admin.zones.create', compact(
+            'referenceZones',
+            'departments',
+            'provinces',
+            'districts',
+            'departmentId',
+            'provinceId',
+            'districtId'
+        ));
     }
 
     public function store(Request $request)
@@ -111,6 +143,14 @@ class ZoneController extends Controller
         $zone->delete();
 
         return response()->json(['message' => 'Zona eliminada correctamente.']);
+    }
+
+    private function resolveDefaultDistrict(): ?UbigeoDistrict
+    {
+        return UbigeoDistrict::query()
+            ->with('province.department')
+            ->where('code', config('zones.default_district_code', '140105'))
+            ->first();
     }
 
     private function validateZone(Request $request, ?Zone $zone = null): array
@@ -210,6 +250,8 @@ class ZoneController extends Controller
             'department' => $zone->department,
             'province' => $zone->province,
             'district' => $zone->district,
+            'ubigeo_district_id' => $zone->ubigeo_district_id,
+            'district_code' => $zone->ubigeoDistrict?->code,
             'description' => $zone->description,
             'average_waste' => (float) $zone->average_waste,
             'status' => $zone->status,
