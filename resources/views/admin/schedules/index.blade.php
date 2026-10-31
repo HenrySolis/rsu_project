@@ -6,7 +6,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h4 class="mb-0">Lista de Programaciones</h4>
         <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('admin.index') }}" class="btn btn-success"><i class="bi bi-speedometer2"></i> Ir al Dashboard</a>
+            <a href="{{ route('admin.schedules.dashboard') }}" class="btn btn-success"><i class="bi bi-speedometer2"></i> Ir al Dashboard</a>
             <button type="button" class="btn btn-primary" id="btnNuevaProgramacion"><i class="bi bi-plus-lg"></i> Nueva Programación</button>
             <a href="{{ route('admin.schedules.bulk') }}" class="btn btn-danger"><i class="bi bi-calendar2-range"></i> Programación Masiva</a>
         </div>

@@ -874,9 +874,33 @@ return [
         ],
         [
             'text' => 'Programaciones',
-            'route' => 'admin.schedules.index',
             'icon' => 'bi bi-calendar2-week',
             'active' => ['admin/schedules*'],
+            'submenu' => [
+                [
+                    'text' => 'Dashboard',
+                    'route' => 'admin.schedules.dashboard',
+                    'icon' => 'bi bi-speedometer2',
+                ],
+                [
+                    'text' => 'Lista de programaciones',
+                    'route' => 'admin.schedules.index',
+                    'icon' => 'bi bi-list-ul',
+                ],
+            ],
+        ],
+        ['header' => 'GESTIÓN DE CAMBIOS'],
+        [
+            'text' => 'Motivos',
+            'route' => 'admin.change-reasons.index',
+            'icon' => 'bi bi-list-check',
+            'active' => ['admin/change-reasons*'],
+        ],
+        [
+            'text' => 'Cambios',
+            'route' => 'admin.schedule-changes.index',
+            'icon' => 'bi bi-arrow-left-right',
+            'active' => ['admin/schedule-changes*'],
         ],
         [
             'text' => 'Zonas',
