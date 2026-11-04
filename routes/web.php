@@ -19,6 +19,8 @@ use App\Http\Controllers\admin\UbigeoController;
 use App\Http\Controllers\admin\VacationRequestController;
 use App\Http\Controllers\admin\VehicleController;
 use App\Http\Controllers\admin\VehicleTypeController;
+use App\Http\Controllers\admin\SessionPermissionController;
+use App\Http\Controllers\admin\SessionSidebarController;
 use App\Http\Controllers\admin\UserController;
 use App\Http\Controllers\admin\UserPermissionController;
 use App\Http\Controllers\admin\ZoneController;
@@ -40,8 +42,10 @@ Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),
     'verified',
-])->prefix('admin')->middleware('rsu.permission')->group(function () {
+])->prefix('admin')->middleware(['rsu.permission', 'admin.no_cache'])->group(function () {
     Route::get('/', [AdminController::class, 'index'])->name('admin.index');
+    Route::get('session/permissions', SessionPermissionController::class)->name('admin.session.permissions');
+    Route::get('session/sidebar', SessionSidebarController::class)->name('admin.session.sidebar');
     Route::resource('brands', BrandController::class)->names('admin.brands');
     Route::resource('brandmodels', BrandModelController::class)->names('admin.brandmodels');
     Route::resource('vehicletypes', VehicleTypeController::class)->names('admin.vehicletypes');

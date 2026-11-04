@@ -119,9 +119,40 @@ $(function () {
     $('.rsu-perm-module').each(function () { syncModuleAll($(this)); });
     syncGlobalAll();
 
+    const targetUserId = {{ (int) $user->id }};
+    const authUserId = {{ (int) auth()->id() }};
+    const isOwnPermissions = targetUserId === authUserId;
+
+    function rsuClearSidebarSyncOnly() {
+        document.getElementById('adminlte-sidebar-menu')?.classList.remove('rsu-sidebar-syncing');
+    }
+
+    function rsuUnlockUiAfterToast() {
+        rsuClearSidebarSyncOnly();
+        document.body.classList.remove('swal2-shown', 'swal2-height-auto');
+        document.body.style.removeProperty('padding-right');
+        document.querySelector('.swal2-backdrop')?.remove();
+    }
+
+    function rsuToastSuccess(title, text) {
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'success',
+            title: title,
+            text: text || '',
+            backdrop: false,
+            showConfirmButton: false,
+            timer: 3500,
+            timerProgressBar: true,
+            didClose: rsuUnlockUiAfterToast,
+        });
+    }
+
     $('#btnGuardarPermisos').on('click', function () {
         const btn = $(this);
-        btn.prop('disabled', true).text('Guardando...');
+        btn.prop('disabled', true).addClass('is-saving')
+            .html('<span class="spinner-border spinner-border-sm me-1"></span> Guardando...');
 
         $.ajax({
             url: "{{ route('admin.users.permissions.update', $user->id) }}",
@@ -129,14 +160,37 @@ $(function () {
             data: $('#formPermisos').serialize(),
             headers: { 'Accept': 'application/json' },
             success: function (res) {
-                Swal.fire('¡Listo!', res.message, 'success');
+                const msg = res.message || 'Permisos actualizados correctamente.';
+                rsuToastSuccess('Permisos aplicados', msg);
+
+                if (isOwnPermissions) {
+                    if (Array.isArray(res.permissions)) {
+                        window.RSU_PERMISSIONS = res.permissions;
+                    }
+                    if (typeof window.rsuApplyPermissionsPayload === 'function') {
+                        window.rsuApplyPermissionsPayload(res);
+                    }
+                } else if (typeof window.refreshRsuPermissions === 'function') {
+                    window.refreshRsuPermissions();
+                }
             },
             error: function (err) {
                 const msg = err.responseJSON?.message || 'No se pudieron guardar los permisos.';
-                Swal.fire('Error', msg, 'error');
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'error',
+                    title: msg,
+                    backdrop: false,
+                    showConfirmButton: false,
+                    timer: 4000,
+                    didClose: rsuUnlockUiAfterToast,
+                });
             },
             complete: function () {
-                btn.prop('disabled', false).html('<i class="bi bi-check2-circle"></i> Guardar permisos');
+                btn.prop('disabled', false).removeClass('is-saving')
+                    .html('<i class="bi bi-check2-circle"></i> Guardar permisos');
+                rsuClearSidebarSyncOnly();
             }
         });
     });

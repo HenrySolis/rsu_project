@@ -151,3 +151,21 @@
     width: 18px;
     height: 18px;
 }
+
+#adminlte-sidebar-menu.rsu-sidebar-syncing {
+    opacity: 0.7;
+    transition: opacity 0.15s ease;
+}
+
+#btnGuardarPermisos.is-saving {
+    pointer-events: none;
+}
+
+/* Toast SweetAlert: no bloquear clics en el resto de la página */
+body .swal2-container {
+    pointer-events: none;
+}
+
+body .swal2-container .swal2-popup {
+    pointer-events: auto;
+}

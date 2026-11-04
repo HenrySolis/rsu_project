@@ -4,6 +4,7 @@ namespace App\Http\Controllers\admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\RsuAuthorization;
 use Illuminate\Http\Request;
 
 class UserPermissionController extends Controller
@@ -40,7 +41,12 @@ class UserPermissionController extends Controller
             ->all();
 
         $user->syncPermissions($selected);
+        RsuAuthorization::forgetUserCache($user);
 
-        return response()->json(['message' => 'Permisos actualizados correctamente.']);
+        return response()->json([
+            'message' => 'Permisos actualizados correctamente.',
+            'permissions' => RsuAuthorization::directPermissionNames($user->fresh()),
+            'user_id' => $user->id,
+        ]);
     }
 }

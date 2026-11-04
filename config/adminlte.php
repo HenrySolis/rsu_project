@@ -957,7 +957,7 @@ return [
     */
 
     'filters' => [
-        JeroenNoten\LaravelAdminLte\Menu\Filters\GateFilter::class,
+        App\Menu\Filters\RsuMenuGateFilter::class,
         JeroenNoten\LaravelAdminLte\Menu\Filters\HrefFilter::class,
         JeroenNoten\LaravelAdminLte\Menu\Filters\SearchFilter::class,
         JeroenNoten\LaravelAdminLte\Menu\Filters\ActiveFilter::class,
@@ -991,6 +991,26 @@ return [
                     'type' => 'js',
                     'asset' => true,
                     'location' => 'js/rsu-admin-shell.js',
+                ],
+            ],
+        ],
+        'RsuAuthTurbo' => [
+            'active' => true,
+            'files' => [
+                [
+                    'type' => 'js',
+                    'asset' => true,
+                    'location' => 'js/rsu-auth-turbo.js',
+                ],
+            ],
+        ],
+        'RsuSidebarSync' => [
+            'active' => true,
+            'files' => [
+                [
+                    'type' => 'js',
+                    'asset' => true,
+                    'location' => 'js/rsu-sidebar-sync.js',
                 ],
             ],
         ],

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\RsuUserPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
@@ -73,6 +74,7 @@ class UserController extends Controller
         ]);
 
         $user->syncRoles([$request->role]);
+        RsuUserPermissions::syncFromRole($user, $request->role);
 
         return response()->json(['message' => 'Usuario registrado exitosamente.']);
     }
@@ -143,8 +145,15 @@ class UserController extends Controller
             $data['profile_photo_path'] = $request->file('photo')->store('profile-photos', 'public');
         }
 
+        $user->load('roles');
+        $previousRole = $user->roles->first()?->name ?? $user->role;
+
         $user->update($data);
         $user->syncRoles([$request->role]);
+
+        if ($previousRole !== $request->role) {
+            RsuUserPermissions::syncFromRole($user, $request->role);
+        }
 
         return response()->json(['message' => 'Usuario actualizado exitosamente.']);
     }

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\RsuUserPermissions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -24,6 +25,7 @@ class AdminUserRolesTest extends TestCase
             'role' => 'ADMINISTRADOR',
         ]);
         $admin->syncRoles(['ADMINISTRADOR']);
+        RsuUserPermissions::syncFromRole($admin, 'ADMINISTRADOR');
 
         $response = $this->actingAs($admin)->postJson(route('admin.users.store'), [
             'name' => 'Carlos',
@@ -45,12 +47,14 @@ class AdminUserRolesTest extends TestCase
             'model_id' => $user->id,
             'role_id' => Role::findByName('CONTROL DE PERSONAL', 'web')->id,
         ]);
+        $this->assertTrue($user->hasDirectPermission('employees.view'));
     }
 
     public function test_permissions_page_and_update(): void
     {
         $admin = User::factory()->create(['role' => 'ADMINISTRADOR']);
         $admin->syncRoles(['ADMINISTRADOR']);
+        RsuUserPermissions::syncFromRole($admin, 'ADMINISTRADOR');
 
         $target = User::factory()->create([
             'email' => 'perm@test.com',

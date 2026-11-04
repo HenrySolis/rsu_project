@@ -54,4 +54,15 @@ class RsuPermissionMiddlewareTest extends TestCase
             ->get(route('admin.users.permissions.edit', $target->id))
             ->assertForbidden();
     }
+
+    public function test_role_alone_does_not_grant_access_without_direct_permissions(): void
+    {
+        $user = User::factory()->create(['role' => 'ADMINISTRADOR']);
+        $user->syncRoles(['ADMINISTRADOR']);
+        $user->syncPermissions([]);
+
+        $this->actingAs($user)
+            ->get(route('admin.colors.index'))
+            ->assertForbidden();
+    }
 }

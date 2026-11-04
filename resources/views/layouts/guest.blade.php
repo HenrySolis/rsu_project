@@ -23,5 +23,10 @@
         </div>
 
         @livewireScripts
+        <script>
+            if (typeof window.Turbo !== 'undefined' && window.Turbo.cache) {
+                window.Turbo.cache.clear();
+            }
+        </script>
     </body>
 </html>

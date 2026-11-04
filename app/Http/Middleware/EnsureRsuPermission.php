@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\RsuAuthorization;
 use App\Support\RsuRoutePermission;
 use Closure;
 use Illuminate\Http\Request;
@@ -13,6 +14,14 @@ class EnsureRsuPermission
     {
         $user = $request->user();
         if (! $user) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'No autenticado.'], 401);
+            }
+
+            return redirect()->guest(route('login'));
+        }
+
+        if ($request->routeIs('admin.session.permissions', 'admin.session.sidebar')) {
             return $next($request);
         }
 
@@ -21,7 +30,7 @@ class EnsureRsuPermission
             return $next($request);
         }
 
-        if ($user->can($permission)) {
+        if (RsuAuthorization::userCan($user, $permission)) {
             return $next($request);
         }
 
