@@ -144,11 +144,11 @@
                 { data: 'updated_at', render: function(data) {
                     return new Date(data).toLocaleString();
                 }},
-                { data: 'id', render: function(data) {
+                { data: 'id', orderable: false, render: function(data) {
                     return `
-                        <button type="button" class="btn btn-sm btn-info btnEditar" data-id="${data}" data-bs-toggle="modal" data-bs-target="#modalUsuario"><i class="bi bi-pencil-square"></i></button>
-                        <button type="button" class="btn btn-sm btn-warning btnPermisos" data-id="${data}" title="Permisos Especiales"><i class="bi bi-key-fill"></i></button>
-                        <button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="${data}"><i class="bi bi-trash3-fill"></i></button>
+                        <a href="/admin/users/${data}/permissions" class="btn btn-sm btn-primary" title="Permisos"><i class="bi bi-key-fill"></i></a>
+                        <button type="button" class="btn btn-sm btn-warning btnEditar" data-id="${data}" data-bs-toggle="modal" data-bs-target="#modalUsuario" title="Editar"><i class="bi bi-pencil-square"></i></button>
+                        <button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="${data}" title="Eliminar"><i class="bi bi-trash3-fill"></i></button>
                     `;
                 }}
             ]

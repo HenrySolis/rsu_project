@@ -19,6 +19,8 @@ use App\Http\Controllers\admin\UbigeoController;
 use App\Http\Controllers\admin\VacationRequestController;
 use App\Http\Controllers\admin\VehicleController;
 use App\Http\Controllers\admin\VehicleTypeController;
+use App\Http\Controllers\admin\UserController;
+use App\Http\Controllers\admin\UserPermissionController;
 use App\Http\Controllers\admin\ZoneController;
 use Illuminate\Support\Facades\Route;
 
@@ -83,11 +85,12 @@ Route::middleware([
     Route::get('ubigeo/departments/{department}/provinces', [UbigeoController::class, 'provinces'])->name('admin.ubigeo.provinces');
     Route::get('ubigeo/provinces/{province}/districts', [UbigeoController::class, 'districts'])->name('admin.ubigeo.districts');
     Route::resource('zones', ZoneController::class)->names('admin.zones');
-    Route::get('users', [App\Http\Controllers\admin\UserController::class, 'index'])->name('admin.users.index');
-    Route::get('users/data', [App\Http\Controllers\admin\UserController::class, 'data'])->name('admin.users.data');
-    Route::post('users', [App\Http\Controllers\admin\UserController::class, 'store'])->name('admin.users.store');
-    Route::get('users/{id}/edit', [App\Http\Controllers\admin\UserController::class, 'edit'])->name('admin.users.edit');
-    Route::post('users/{id}', [App\Http\Controllers\admin\UserController::class, 'update'])->name('admin.users.update');
-    Route::delete('users/{id}', [App\Http\Controllers\admin\UserController::class, 'destroy'])->name('admin.users.destroy');
-    
+    Route::get('users', [UserController::class, 'index'])->name('admin.users.index');
+    Route::get('users/data', [UserController::class, 'data'])->name('admin.users.data');
+    Route::post('users', [UserController::class, 'store'])->name('admin.users.store');
+    Route::get('users/{id}/edit', [UserController::class, 'edit'])->name('admin.users.edit');
+    Route::post('users/{id}', [UserController::class, 'update'])->name('admin.users.update');
+    Route::delete('users/{id}', [UserController::class, 'destroy'])->name('admin.users.destroy');
+    Route::get('users/{id}/permissions', [UserPermissionController::class, 'edit'])->name('admin.users.permissions.edit');
+    Route::post('users/{id}/permissions', [UserPermissionController::class, 'update'])->name('admin.users.permissions.update');
 });

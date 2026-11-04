@@ -15,14 +15,23 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $this->call(RolesAndPermissionsSeeder::class);
 
-        if (! User::where('email', 'test@example.com')->exists()) {
-            User::factory()->create([
-                'name' => 'Test User',
+        $adminUser = User::firstOrCreate(
+            ['email' => 'test@example.com'],
+            User::factory()->make([
+                'name' => 'Test',
+                'surnames' => 'User',
                 'email' => 'test@example.com',
-            ]);
-        }
+                'role' => 'ADMINISTRADOR',
+                'status' => true,
+            ])->toArray()
+        );
+
+        $adminUser->syncRoles(['ADMINISTRADOR']);
+        $adminUser->forceFill(['role' => 'ADMINISTRADOR', 'status' => true])->save();
+
+        $this->call(SyncUserRolesSeeder::class);
 
         $this->call([
             UbigeoSeeder::class,

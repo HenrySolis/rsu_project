@@ -1,27 +1,27 @@
 <?php
+
 namespace App\Http\Controllers\admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
 {
     public function index()
     {
-        // Definimos los tipos de usuario fijos del sistema
-        $roles = [
-            (object)['name' => 'ADMINISTRADOR'],
-            (object)['name' => 'CONTROL DE PERSONAL']
-        ];
+        $roles = Role::query()->orderBy('name')->get(['id', 'name']);
+
         return view('admin.users.index', compact('roles'));
     }
 
     public function data()
     {
-        $users = User::orderBy('id', 'desc')->get()->map(function ($user) {
+        $users = User::with('roles')->orderBy('id', 'desc')->get()->map(function ($user) {
+            $roleName = $user->roles->first()?->name ?? $user->role ?? 'N/A';
+
             return [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -29,10 +29,10 @@ class UserController extends Controller
                 'dni' => $user->dni,
                 'email' => $user->email,
                 'phone' => $user->phone,
-                'role' => $user->role ?? 'N/A',
+                'role' => $roleName,
                 'status' => $user->status,
                 'updated_at' => $user->updated_at,
-                'profile_photo_url' => $user->profile_photo_path ? asset('storage/' . $user->profile_photo_path) : $user->profile_photo_url,
+                'profile_photo_url' => $user->profile_photo_path ? asset('storage/'.$user->profile_photo_path) : $user->profile_photo_url,
             ];
         });
 
@@ -46,10 +46,10 @@ class UserController extends Controller
             'surnames' => 'required',
             'dni' => 'required|unique:users,dni',
             'email' => 'required|email|unique:users,email',
-            'password' => 'required|min:8',
-            'role' => 'required',
-            'status' => 'required',
-            'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048'
+            'password' => 'required|min:6',
+            'role' => 'required|exists:roles,name',
+            'status' => 'required|in:0,1',
+            'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
         $photoPath = null;
@@ -57,7 +57,7 @@ class UserController extends Controller
             $photoPath = $request->file('photo')->store('profile-photos', 'public');
         }
 
-        User::create([
+        $user = User::create([
             'name' => $request->name,
             'surnames' => $request->surnames,
             'dni' => $request->dni,
@@ -65,21 +65,25 @@ class UserController extends Controller
             'email' => $request->email,
             'phone' => $request->phone,
             'address' => $request->address,
-            'password' => Hash::make($request->password),
-            'role' => $request->role, // Guardado directo
-            'status' => $request->status,
+            'password' => $request->password,
+            'role' => $request->role,
+            'status' => (bool) $request->status,
             'profile_photo_path' => $photoPath,
+            'email_verified_at' => now(),
         ]);
+
+        $user->syncRoles([$request->role]);
 
         return response()->json(['message' => 'Usuario registrado exitosamente.']);
     }
 
     public function edit($id)
     {
-        $user = User::findOrFail($id);
+        $user = User::with('roles')->findOrFail($id);
+
         return response()->json([
             'user' => $user,
-            'role' => $user->role
+            'role' => $user->roles->first()?->name ?? $user->role,
         ]);
     }
 
@@ -90,11 +94,11 @@ class UserController extends Controller
         $request->validate([
             'name' => 'required',
             'surnames' => 'required',
-            'dni' => 'required|unique:users,dni,' . $id,
-            'email' => 'required|email|unique:users,email,' . $id,
-            'role' => 'required',
-            'status' => 'required',
-            'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048'
+            'dni' => 'required|unique:users,dni,'.$id,
+            'email' => 'required|email|unique:users,email,'.$id,
+            'role' => 'required|exists:roles,name',
+            'status' => 'required|in:0,1',
+            'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
         $data = [
@@ -106,11 +110,11 @@ class UserController extends Controller
             'phone' => $request->phone,
             'address' => $request->address,
             'role' => $request->role,
-            'status' => $request->status,
+            'status' => (bool) $request->status,
         ];
 
         if ($request->filled('password')) {
-            $data['password'] = Hash::make($request->password);
+            $data['password'] = $request->password;
         }
 
         if ($request->hasFile('photo')) {
@@ -121,6 +125,7 @@ class UserController extends Controller
         }
 
         $user->update($data);
+        $user->syncRoles([$request->role]);
 
         return response()->json(['message' => 'Usuario actualizado exitosamente.']);
     }
@@ -128,10 +133,17 @@ class UserController extends Controller
     public function destroy($id)
     {
         $user = User::findOrFail($id);
+
+        if (auth()->id() === $user->id) {
+            return response()->json(['message' => 'No puede eliminar su propio usuario.'], 422);
+        }
+
         if ($user->profile_photo_path) {
             Storage::disk('public')->delete($user->profile_photo_path);
         }
+
         $user->delete();
+
         return response()->json(['message' => 'Usuario eliminado.']);
     }
 }
