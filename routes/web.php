@@ -40,7 +40,7 @@ Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),
     'verified',
-])->prefix('admin')->group(function () {
+])->prefix('admin')->middleware('rsu.permission')->group(function () {
     Route::get('/', [AdminController::class, 'index'])->name('admin.index');
     Route::resource('brands', BrandController::class)->names('admin.brands');
     Route::resource('brandmodels', BrandModelController::class)->names('admin.brandmodels');

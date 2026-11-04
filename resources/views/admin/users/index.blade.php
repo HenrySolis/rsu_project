@@ -9,9 +9,11 @@
 @section('content')
     <div class="card shadow-sm">
         <div class="card-header text-end">
+            @can('users.create')
             <button class="btn btn-primary" id="btnNuevo" data-bs-toggle="modal" data-bs-target="#modalUsuario">
                 <i class="bi bi-person-plus-fill"></i> Nuevo Usuario
             </button>
+            @endcan
         </div>
         <div class="card-body">
             <table class="table table-striped table-hover w-100" id="tablaUsuarios">
@@ -159,11 +161,17 @@
                     return new Date(data).toLocaleString();
                 }},
                 { data: 'id', orderable: false, render: function(data) {
-                    return `
-                        <a href="/admin/users/${data}/permissions" class="btn btn-sm btn-primary" title="Permisos"><i class="bi bi-key-fill"></i></a>
-                        <button type="button" class="btn btn-sm btn-warning btnEditar" data-id="${data}" title="Editar"><i class="bi bi-pencil-square"></i></button>
-                        <button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="${data}" title="Eliminar"><i class="bi bi-trash3-fill"></i></button>
-                    `;
+                    var html = '';
+                    if (typeof rsuCan === 'function' && rsuCan('users.manage')) {
+                        html += `<a href="/admin/users/${data}/permissions" class="btn btn-sm btn-primary" title="Permisos"><i class="bi bi-key-fill"></i></a> `;
+                    }
+                    if (typeof rsuCan === 'function' && rsuCan('users.edit')) {
+                        html += `<button type="button" class="btn btn-sm btn-warning btnEditar" data-id="${data}" title="Editar"><i class="bi bi-pencil-square"></i></button> `;
+                    }
+                    if (typeof rsuCan === 'function' && rsuCan('users.delete')) {
+                        html += `<button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="${data}" title="Eliminar"><i class="bi bi-trash3-fill"></i></button>`;
+                    }
+                    return html || '<span class="text-muted small">—</span>';
                 }}
             ]
         });
