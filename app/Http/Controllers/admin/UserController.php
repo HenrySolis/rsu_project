@@ -82,7 +82,16 @@ class UserController extends Controller
         $user = User::with('roles')->findOrFail($id);
 
         return response()->json([
-            'user' => $user,
+            'user' => [
+                'name' => $user->name,
+                'surnames' => $user->surnames ?? '',
+                'dni' => $user->dni ?? '',
+                'birth_date' => $user->birth_date?->format('Y-m-d'),
+                'email' => $user->email,
+                'phone' => $user->phone ?? '',
+                'address' => $user->address ?? '',
+                'status' => $user->status,
+            ],
             'role' => $user->roles->first()?->name ?? $user->role,
         ]);
     }
@@ -91,10 +100,20 @@ class UserController extends Controller
     {
         $user = User::findOrFail($id);
 
+        $request->merge([
+            'name' => $request->filled('name') ? $request->name : $user->name,
+            'surnames' => $request->filled('surnames') ? $request->surnames : $user->surnames,
+            'dni' => $request->filled('dni') ? $request->dni : $user->dni,
+            'email' => $request->filled('email') ? $request->email : $user->email,
+            'phone' => $request->filled('phone') ? $request->phone : $user->phone,
+            'address' => $request->filled('address') ? $request->address : $user->address,
+            'birth_date' => $request->filled('birth_date') ? $request->birth_date : $user->birth_date?->format('Y-m-d'),
+        ]);
+
         $request->validate([
-            'name' => 'required',
-            'surnames' => 'required',
-            'dni' => 'required|unique:users,dni,'.$id,
+            'name' => 'required|string|max:255',
+            'surnames' => 'nullable|string|max:255',
+            'dni' => 'nullable|string|max:15|unique:users,dni,'.$id,
             'email' => 'required|email|unique:users,email,'.$id,
             'role' => 'required|exists:roles,name',
             'status' => 'required|in:0,1',
@@ -105,7 +124,7 @@ class UserController extends Controller
             'name' => $request->name,
             'surnames' => $request->surnames,
             'dni' => $request->dni,
-            'birth_date' => $request->birth_date,
+            'birth_date' => $request->birth_date ?: null,
             'email' => $request->email,
             'phone' => $request->phone,
             'address' => $request->address,

@@ -123,6 +123,20 @@
 @section('js')
 <script>
     $(document).ready(function() {
+        var modalUsuario = document.getElementById('modalUsuario');
+        var modalUsuarioInstance = bootstrap.Modal.getOrCreateInstance(modalUsuario);
+        var camposRequeridosAlta = ['name', 'surnames', 'dni', 'email', 'password'];
+
+        function setModoFormulario(modo) {
+            var esEdicion = modo === 'edit';
+            camposRequeridosAlta.forEach(function (id) {
+                if (id === 'password' && esEdicion) {
+                    return;
+                }
+                $('#' + id).prop('required', !esEdicion);
+            });
+        }
+
         var table = $('#tablaUsuarios').DataTable({
             ajax: { url: "{{ route('admin.users.data') }}", dataSrc: 'data' },
             language: { url: "https://cdn.datatables.net/plug-ins/2.1.8/i18n/es-ES.json" },
@@ -147,7 +161,7 @@
                 { data: 'id', orderable: false, render: function(data) {
                     return `
                         <a href="/admin/users/${data}/permissions" class="btn btn-sm btn-primary" title="Permisos"><i class="bi bi-key-fill"></i></a>
-                        <button type="button" class="btn btn-sm btn-warning btnEditar" data-id="${data}" data-bs-toggle="modal" data-bs-target="#modalUsuario" title="Editar"><i class="bi bi-pencil-square"></i></button>
+                        <button type="button" class="btn btn-sm btn-warning btnEditar" data-id="${data}" title="Editar"><i class="bi bi-pencil-square"></i></button>
                         <button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="${data}" title="Eliminar"><i class="bi bi-trash3-fill"></i></button>
                     `;
                 }}
@@ -158,7 +172,8 @@
             $('#formUsuario')[0].reset();
             $('#modalTitle').html('<i class="bi bi-person-plus-fill"></i> Nuevo Usuario');
             $('#formUsuario').attr('action', "{{ route('admin.users.store') }}");
-            $('#formUsuario').removeData('edit-id');
+            $('#formUsuario').removeData('edit-id snapshot');
+            setModoFormulario('create');
             $('#reqPass').show();
             $('#password').prop('required', true);
             $('#passHelp').text('');
@@ -166,37 +181,57 @@
 
         $(document).on('click', '.btnEditar', function() {
             let id = $(this).data('id');
+            let btn = $(this);
+            btn.prop('disabled', true);
             $.get(`/admin/users/${id}/edit`, function(response) {
                 $('#formUsuario')[0].reset();
                 $('#modalTitle').html('<i class="bi bi-pencil-square"></i> Editar Usuario');
                 $('#formUsuario').attr('action', `/admin/users/${id}`);
                 $('#formUsuario').data('edit-id', id);
-                
+                $('#formUsuario').data('snapshot', response.user);
+
                 $('#name').val(response.user.name);
                 $('#surnames').val(response.user.surnames);
                 $('#dni').val(response.user.dni);
-                $('#birth_date').val(response.user.birth_date);
+                $('#birth_date').val(response.user.birth_date || '');
                 $('#email').val(response.user.email);
                 $('#phone').val(response.user.phone);
                 $('#address').val(response.user.address);
                 $('#role').val(response.role);
                 $('#status').val(response.user.status == true ? 1 : 0);
-                
+
+                setModoFormulario('edit');
                 $('#reqPass').hide();
-                $('#password').prop('required', false);
+                $('#password').prop('required', false).val('');
                 $('#passHelp').text('Deje en blanco para mantener la contraseña actual.');
+                modalUsuarioInstance.show();
+            }).fail(function () {
+                Swal.fire('Error', 'No se pudo cargar el usuario.', 'error');
+            }).always(function () {
+                btn.prop('disabled', false);
             });
         });
 
         $('#btnGuardar').click(function(e) {
             let form = $('#formUsuario')[0];
-            if (!form.reportValidity()) return; 
+            let esEdicion = !!$('#formUsuario').data('edit-id');
+            let formData = new FormData(form);
+
+            if (esEdicion) {
+                let snap = $('#formUsuario').data('snapshot') || {};
+                ['name', 'surnames', 'dni', 'email', 'phone', 'address', 'birth_date'].forEach(function (key) {
+                    if (!formData.get(key) && snap[key]) {
+                        formData.set(key, snap[key]);
+                    }
+                });
+            }
+
+            if (!form.reportValidity()) return;
 
             let btn = $(this);
             btn.prop('disabled', true).text('Guardando...');
 
             let actionUrl = $('#formUsuario').attr('action');
-            let formData = new FormData(form);
 
             // QUITAMOS el append de _method para que viaje limpio por POST a la ruta correspondiente
 
