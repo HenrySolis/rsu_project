@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Schedule extends Model
 {
@@ -66,5 +67,15 @@ class Schedule extends Model
     public function changeLogs(): HasMany
     {
         return $this->hasMany(ScheduleChangeLog::class)->latest();
+    }
+
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(Attendance::class);
+    }
+
+    public function trip(): HasOne
+    {
+        return $this->hasOne(Trip::class);
     }
 }

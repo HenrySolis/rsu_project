@@ -9,6 +9,7 @@ class Attendance extends Model
 {
     protected $fillable = [
         'employee_id',
+        'schedule_id',
         'date',
         'time',
         'shift',
@@ -24,5 +25,10 @@ class Attendance extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    public function schedule(): BelongsTo
+    {
+        return $this->belongsTo(Schedule::class);
     }
 }
