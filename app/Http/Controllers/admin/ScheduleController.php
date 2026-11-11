@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ScheduleController extends Controller
 {
@@ -128,6 +129,9 @@ class ScheduleController extends Controller
         if ($schedule->status === Schedule::STATUS_FINALIZADO) {
             return response()->json(['message' => 'La programación finalizada no puede editarse.'], 422);
         }
+        if ($schedule->trip()->exists()) {
+            return response()->json(['message' => 'La programación no puede editarse porque ya tiene un recorrido registrado.'], 422);
+        }
 
         $validated = $this->validateSchedulePayload($request, $schedule);
         $validated['start_date'] = $schedule->schedule_date->toDateString();
@@ -167,6 +171,9 @@ class ScheduleController extends Controller
         if ($schedule->status === Schedule::STATUS_FINALIZADO) {
             return response()->json(['message' => 'No puede eliminar una programación finalizada.'], 422);
         }
+        if ($schedule->trip()->exists()) {
+            return response()->json(['message' => 'No puede eliminar una programación con un recorrido registrado.'], 422);
+        }
 
         $schedule->delete();
 
@@ -192,6 +199,9 @@ class ScheduleController extends Controller
     {
         if ($schedule->status !== Schedule::STATUS_PROGRAMADO) {
             return response()->json(['message' => 'Solo se pueden finalizar programaciones en estado Programado.'], 422);
+        }
+        if ($schedule->trip()->where('status', 'in_progress')->exists()) {
+            return response()->json(['message' => 'No puede finalizar una programación con un recorrido en curso.'], 422);
         }
 
         $schedule->update(['status' => Schedule::STATUS_FINALIZADO]);
@@ -351,7 +361,7 @@ class ScheduleController extends Controller
             ->all();
 
         if (in_array((int) $validated['driver_employee_id'], $helperIds, true)) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'helper_ids' => ['El conductor no puede repetirse como ayudante.'],
             ]);
         }
@@ -359,12 +369,12 @@ class ScheduleController extends Controller
         $vehicle = Vehicle::findOrFail($validated['vehicle_id']);
         $maxHelpers = max(0, (int) $vehicle->occupant_capacity - 1);
         if (count($helperIds) > $maxHelpers) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'helper_ids' => ['El vehículo admite como máximo '.$maxHelpers.' ayudante(s).'],
             ]);
         }
         if ($maxHelpers > 0 && $helperIds === []) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'helper_ids' => ['Registre al menos un ayudante.'],
             ]);
         }
