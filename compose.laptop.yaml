@@ -1,0 +1,6 @@
+services:
+  frontend:
+    image: henrysolis306/rsu-frontend:1.0
+
+  backend:
+    image: henrysolis306/rsu-backend:1.0
