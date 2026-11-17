@@ -16,6 +16,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo('/login');
         $middleware->redirectUsersTo('/admin');
+        $middleware->alias([
+            'rsu.permission' => \App\Http\Middleware\EnsureRsuPermission::class,
+            'admin.no_cache' => \App\Http\Middleware\PreventAdminTurboCache::class,
+        ]);
         $middleware->web(append: [
             \App\Http\Middleware\SetApplicationLocale::class,
         ]);

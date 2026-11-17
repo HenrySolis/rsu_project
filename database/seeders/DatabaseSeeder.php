@@ -35,6 +35,9 @@ class DatabaseSeeder extends Seeder
             ZoneSeeder::class,
             HolidaySeeder::class,
             ChangeReasonSeeder::class,
+            RolesAndPermissionsSeeder::class,
+            SyncUserRolesSeeder::class,
+            DemoMobileSeeder::class,
         ]);
     }
 }
