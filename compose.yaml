@@ -6,9 +6,9 @@
     ports:
       - "8080:80"
     volumes:
-      - ./:/var/www/html:ro
+      - ./:/var/www/html:ro #modo lectura
     depends_on:
-      - backend
+      - backend #inicari antes que el frontend
     networks:
       - rsu_network
 
@@ -16,11 +16,11 @@
     build:
       context: .
       dockerfile: docker/backend/Dockerfile
-    working_dir: /var/www/html
+    working_dir: /var/www/html #	Carpeta donde se ejecuta Laravel dentro del contenedor.
     environment:
-      APP_ENV: local
-      DB_CONNECTION: pgsql
-      DB_HOST: database
+      APP_ENV: local #	Indica que la aplicación está en entorno local.
+      DB_CONNECTION: pgsql #	Laravel utilizará PostgreSQL.
+      DB_HOST: database #	Se conecta al servicio llamado database.
       DB_PORT: 5432
       SESSION_DRIVER: file
       CACHE_STORE: file
@@ -32,7 +32,7 @@
       AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
       AWS_DEFAULT_REGION: us-east-1
       AWS_BUCKET: rsu-files
-      AWS_ENDPOINT: http://files:9000
+      AWS_ENDPOINT: http://files:9000 #Laravel utiliza el disco s3 y se comunica con el servicio files mediante http://files:9000.
       AWS_USE_PATH_STYLE_ENDPOINT: "true"
     volumes:
       - ./:/var/www/html
@@ -49,7 +49,7 @@
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data #almacena su información en un volumen de Docker
     networks:
       - rsu_network
 
@@ -68,7 +68,7 @@
 
 networks:
   rsu_network:
-    driver: bridge
+    driver: bridge #Configuré una red interna de tipo bridge, que permite que los cuatro contenedores se comuniquen entre sí.
 
 volumes:
   postgres_data:
