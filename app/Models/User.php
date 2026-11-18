@@ -10,6 +10,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Jetstream\HasProfilePhoto;
 use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Traits\HasRoles; // <-- Importación de Spatie
 
 class User extends Authenticatable
 {
@@ -21,6 +22,9 @@ class User extends Authenticatable
     use HasProfilePhoto;
     use Notifiable;
     use TwoFactorAuthenticatable;
+    use HasRoles;
+
+    protected $guard_name = 'web';
 
     /**
      * The attributes that are mass assignable.
@@ -29,8 +33,16 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
+        'surnames',
+        'dni',
+        'birth_date',
         'email',
+        'phone',
+        'address',
         'password',
+        'role',
+        'status',
+        'profile_photo_path'
     ];
 
     /**
@@ -64,6 +76,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'status' => 'boolean', // <-- Asegura el manejo correcto del 1 y 0
         ];
     }
 
@@ -74,6 +87,7 @@ class User extends Authenticatable
 
     public function adminlte_desc()
     {
-        return 'Administrador';
+        // Muestra el primer rol del usuario, si no tiene ninguno, dice 'Usuario'
+        return $this->roles->first()->name ?? 'Usuario';
     }
 }
