@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -41,6 +42,7 @@ class User extends Authenticatable
         'address',
         'password',
         'role',
+        'zone_id',
         'status',
         'profile_photo_path'
     ];
@@ -78,6 +80,11 @@ class User extends Authenticatable
             'password' => 'hashed',
             'status' => 'boolean', // <-- Asegura el manejo correcto del 1 y 0
         ];
+    }
+
+    public function zone(): BelongsTo
+    {
+        return $this->belongsTo(Zone::class);
     }
 
     public function adminlte_image()

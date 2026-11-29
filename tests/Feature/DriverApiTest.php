@@ -105,10 +105,10 @@ class DriverApiTest extends TestCase
         $this->withToken($token)->postJson('/api/v1/schedules/'.$this->schedule->id.'/attendance', [
             'attendance' => [
                 ['employee_id' => $this->driver->id, 'status' => 'Presente'],
-                ['employee_id' => $this->helper->id, 'status' => 'Ausente', 'notes' => 'Descanso médico'],
+                ['employee_id' => $this->helper->id, 'status' => 'Presente'],
             ],
         ])->assertCreated()
-            ->assertJsonPath('data.1.status', 'Ausente');
+            ->assertJsonPath('data.1.status', 'Presente');
 
         $this->assertSame(2, Attendance::where('schedule_id', $this->schedule->id)->count());
 
@@ -173,22 +173,48 @@ class DriverApiTest extends TestCase
             ->assertJsonPath('message', 'Registre la asistencia completa de la cuadrilla antes de iniciar el recorrido.');
     }
 
+    public function test_conductor_cannot_save_attendance_when_any_crew_member_is_absent(): void
+    {
+        $this->withToken($this->loginAsDriver())
+            ->postJson('/api/v1/schedules/'.$this->schedule->id.'/attendance', [
+                'attendance' => [
+                    ['employee_id' => $this->driver->id, 'status' => 'Presente'],
+                    ['employee_id' => $this->helper->id, 'status' => 'Ausente'],
+                ],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath(
+                'errors.attendance.0',
+                'Solo se puede guardar la asistencia si todos los integrantes están presentes.'
+            );
+
+        $this->assertSame(0, Attendance::where('schedule_id', $this->schedule->id)->count());
+    }
+
     public function test_a_driver_marked_absent_cannot_start_a_trip(): void
     {
         $token = $this->loginAsDriver();
 
-        $this->withToken($token)->postJson('/api/v1/schedules/'.$this->schedule->id.'/attendance', [
-            'attendance' => [
-                ['employee_id' => $this->driver->id, 'status' => 'Ausente'],
-                ['employee_id' => $this->helper->id, 'status' => 'Presente'],
-            ],
-        ])->assertCreated();
+        foreach ([
+            [$this->driver, 'Presente'],
+            [$this->helper, 'Ausente'],
+        ] as [$employee, $status]) {
+            Attendance::create([
+                'employee_id' => $employee->id,
+                'schedule_id' => $this->schedule->id,
+                'date' => today()->toDateString(),
+                'time' => now()->format('H:i:s'),
+                'shift' => 'Turno Mañana',
+                'type' => 'Entrada',
+                'status' => $status,
+            ]);
+        }
 
         $this->withToken($token)->postJson('/api/v1/schedules/'.$this->schedule->id.'/trips', [
             'latitude' => -12.0464,
             'longitude' => -77.0428,
         ])->assertUnprocessable()
-            ->assertJsonPath('message', 'El conductor debe figurar presente para iniciar el recorrido.');
+            ->assertJsonPath('message', 'Todos los integrantes de la cuadrilla deben figurar presentes para iniciar el recorrido.');
     }
 
     public function test_conductor_cannot_access_another_drivers_schedule_or_trip(): void

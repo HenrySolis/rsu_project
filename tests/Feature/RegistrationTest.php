@@ -48,6 +48,13 @@ class RegistrationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(config('fortify.home'));
+
+        $user = \App\Models\User::where('email', 'test@example.com')->firstOrFail();
+        $this->assertSame(['dashboard.view'], $user->getDirectPermissions()->pluck('name')->all());
+        $this->assertFalse($user->hasRole('ADMINISTRADOR'));
+
+        $this->get(route('admin.index'))->assertOk();
+        $this->get(route('admin.colors.index'))->assertForbidden();
     }
 }

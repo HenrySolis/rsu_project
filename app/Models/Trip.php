@@ -44,4 +44,9 @@ class Trip extends Model
     {
         return $this->hasMany(TripLocation::class)->orderBy('recorded_at')->orderBy('id');
     }
+
+    public function ratings(): HasMany
+    {
+        return $this->hasMany(TripRating::class);
+    }
 }

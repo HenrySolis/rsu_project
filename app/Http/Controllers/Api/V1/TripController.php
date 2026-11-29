@@ -85,6 +85,11 @@ class TripController extends Controller
                 'Registre la asistencia completa de la cuadrilla antes de iniciar el recorrido.'
             );
             abort_unless(
+                ! $schedule->attendances()->where('status', '!=', 'Presente')->exists(),
+                422,
+                'Todos los integrantes de la cuadrilla deben figurar presentes para iniciar el recorrido.'
+            );
+            abort_unless(
                 $schedule->attendances()
                     ->where('employee_id', $request->user()->id)
                     ->where('status', 'Presente')
