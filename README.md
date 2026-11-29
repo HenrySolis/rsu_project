@@ -57,6 +57,7 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## API móvil municipal
 
 La API para inicio de sesión de conductores, programaciones, asistencia y seguimiento de recorridos está documentada en [docs/api-conductor.md](docs/api-conductor.md).
+La API para registro ciudadano, consulta de zonas y programaciones, seguimiento e historial de recorridos y valoraciones está documentada en [docs/api-ciudadano.md](docs/api-ciudadano.md).
 
 ## License
 

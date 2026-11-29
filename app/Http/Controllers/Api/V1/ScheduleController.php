@@ -73,6 +73,12 @@ class ScheduleController extends Controller
             'attendance.*.notes' => ['nullable', 'string', 'max:500'],
         ]);
 
+        if (collect($validated['attendance'])->contains(fn (array $item) => $item['status'] !== 'Presente')) {
+            throw ValidationException::withMessages([
+                'attendance' => ['Solo se puede guardar la asistencia si todos los integrantes están presentes.'],
+            ]);
+        }
+
         $records = DB::transaction(function () use ($request, $schedule, $validated) {
             $schedule = $this->assignedSchedules($request->user())
                 ->whereKey($schedule)
