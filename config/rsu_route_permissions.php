@@ -33,5 +33,7 @@ return [
         'admin.vehicles.images.destroy' => 'vehicles.manage-images',
         'admin.users.permissions.edit' => 'users.manage',
         'admin.users.permissions.update' => 'users.manage',
+        'admin.maintenance-schedules.days.index' => 'vehicles.view',
+        'admin.maintenance-schedule-days.update' => 'vehicles.edit',
     ],
 ];

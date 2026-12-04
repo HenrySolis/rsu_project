@@ -97,4 +97,20 @@ Route::middleware([
     Route::delete('users/{id}', [UserController::class, 'destroy'])->name('admin.users.destroy');
     Route::get('users/{id}/permissions', [UserPermissionController::class, 'edit'])->name('admin.users.permissions.edit');
     Route::post('users/{id}/permissions', [UserPermissionController::class, 'update'])->name('admin.users.permissions.update');
+
+    // Nivel 1: Mantenimientos programados
+    Route::get('maintenances', [\App\Http\Controllers\admin\MaintenanceController::class, 'index'])->name('admin.maintenances.index');
+    Route::post('maintenances', [\App\Http\Controllers\admin\MaintenanceController::class, 'store'])->name('admin.maintenances.store');
+    Route::put('maintenances/{maintenance}', [\App\Http\Controllers\admin\MaintenanceController::class, 'update'])->name('admin.maintenances.update');
+    Route::delete('maintenances/{maintenance}', [\App\Http\Controllers\admin\MaintenanceController::class, 'destroy'])->name('admin.maintenances.destroy');
+
+    // Nivel 2: Horarios por mantenimiento
+    Route::get('maintenances/{maintenance}/schedules', [\App\Http\Controllers\admin\MaintenanceScheduleController::class, 'index'])->name('admin.maintenances.schedules.index');
+    Route::post('maintenances/{maintenance}/schedules', [\App\Http\Controllers\admin\MaintenanceScheduleController::class, 'store'])->name('admin.maintenances.schedules.store');
+    Route::put('maintenances/{maintenance}/schedules/{schedule}', [\App\Http\Controllers\admin\MaintenanceScheduleController::class, 'update'])->name('admin.maintenances.schedules.update');
+    Route::delete('maintenances/{maintenance}/schedules/{schedule}', [\App\Http\Controllers\admin\MaintenanceScheduleController::class, 'destroy'])->name('admin.maintenances.schedules.destroy');
+
+    // Nivel 3: Días generados por horario
+    Route::get('maintenance-schedules/{schedule}/days', [\App\Http\Controllers\admin\MaintenanceScheduleDayController::class, 'index'])->name('admin.maintenance-schedules.days.index');
+    Route::post('maintenance-schedule-days/{day}', [\App\Http\Controllers\admin\MaintenanceScheduleDayController::class, 'update'])->name('admin.maintenance-schedule-days.update');
 });

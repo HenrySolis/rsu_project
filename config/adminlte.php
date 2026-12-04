@@ -834,6 +834,12 @@ return [
             'icon' => 'bi bi-truck',
             'can'  => 'vehicles.view',
         ],
+        [
+            'text'   => 'Mantenimiento',
+            'url'    => 'admin/maintenances',
+            'icon'   => 'bi bi-wrench-adjustable',
+            'active' => ['admin/maintenances*'],
+        ],
         ['header' => 'GESTIÓN DE PERSONAL'],
         [
             'text'  => 'Tipos de personal',
