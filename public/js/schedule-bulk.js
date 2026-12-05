@@ -24,7 +24,13 @@
     }
     function errorText(xhr) {
         var r = xhr.responseJSON || {};
-        if (r.errors) return Object.values(r.errors).flat().join('\n');
+        if (r.errors) {
+            var unique = [];
+            Object.values(r.errors).flat().forEach(function (msg) {
+                if (unique.indexOf(msg) === -1) unique.push(msg);
+            });
+            return unique.join('\n');
+        }
         return r.message || 'Ocurrió un error inesperado.';
     }
     function isVisible(g) {
@@ -133,24 +139,44 @@
         if (!failing.length) {
             $panel.removeClass('d-none').html(
                 '<div class="alert alert-success mb-0"><i class="bi bi-check-circle"></i> Todo está correcto. ' +
-                summary.ok + ' grupo(s) listo(s) para programar' + (summary.skipped ? ' y ' + summary.skipped + ' sin fechas laborables (se omitirán)' : '') + '.</div>'
+                summary.ok + ' grupo(s) listo(s) para programar' + (summary.skipped ? ' y ' + summary.skipped + ' sin fechas disponibles (se omitirán)' : '') + '.</div>'
             );
             return;
         }
 
-        var html = '<div class="alert alert-danger mb-0"><strong><i class="bi bi-exclamation-triangle"></i> Se detectaron inconsistencias en ' + failing.length + ' grupo(s). Corríjalas para poder generar la programación:</strong><div class="mt-2">';
+        var html = '<div class="alert alert-danger mb-0">' +
+            '<strong><i class="bi bi-exclamation-triangle"></i> Se detectaron inconsistencias en ' + failing.length + ' grupo(s). Corríjalas para poder generar la programación:</strong>' +
+            '<div class="mt-2 d-flex flex-column gap-2">';
+
         failing.forEach(function (result) {
-            html += '<div class="mb-2"><span class="badge bg-dark">' + esc(result.group) + '</span><ul class="mb-1 mt-1">';
+            var metaParts = [];
+            if (result.zone) metaParts.push('Zona: ' + result.zone);
+            if (result.shift) metaParts.push('Turno: ' + result.shift);
+            var metaText = metaParts.length ? ' <span class="text-muted small ms-2">(' + esc(metaParts.join(' · ')) + ')</span>' : '';
+
+            html += '<div class="bg-white text-dark border border-danger-subtle rounded p-2 px-3">' +
+                '<div class="d-flex align-items-center justify-content-between flex-wrap gap-1 mb-1">' +
+                '<div><span class="badge bg-dark">' + esc(result.group) + '</span>' + metaText + '</div>' +
+                '<span class="badge bg-danger">' + result.errors.length + ' inconsistencia(s)</span>' +
+                '</div>' +
+                '<ul class="mb-1 ps-3">';
+
+            var seen = {};
             result.errors.forEach(function (error) {
+                var key = (error.employee_id || '') + '|' + (error.message || '');
+                if (seen[key]) return;
+                seen[key] = true;
                 html += '<li>' + (error.employee_name ? '<strong>' + esc(error.employee_name) + ':</strong> ' : '') + esc(error.message) + '</li>';
             });
+
             html += '</ul>';
-            (result.suggestions || []).forEach(function (s, i) {
-                html += '<button type="button" class="btn btn-sm btn-outline-dark me-1 mb-1 btnApplySuggestion" data-group="' + result.staff_group_id + '" data-replace="' + s.replace_employee_id + '" data-with="' + s.with_employee_id + '" data-with-name="' + esc(s.with_employee_name) + '">' +
+            (result.suggestions || []).forEach(function (s) {
+                html += '<button type="button" class="btn btn-sm btn-outline-dark me-1 mt-1 btnApplySuggestion" data-group="' + result.staff_group_id + '" data-replace="' + s.replace_employee_id + '" data-with="' + s.with_employee_id + '" data-with-name="' + esc(s.with_employee_name) + '">' +
                     '<i class="bi bi-lightbulb"></i> ' + esc(s.message) + ' — aplicar</button>';
             });
             html += '</div>';
         });
+
         html += '</div></div>';
         $panel.removeClass('d-none').html(html);
     }

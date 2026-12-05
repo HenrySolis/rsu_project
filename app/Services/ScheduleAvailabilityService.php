@@ -6,6 +6,7 @@ use App\Models\Contract;
 use App\Models\Employee;
 use App\Models\EmployeeType;
 use App\Models\Schedule;
+use App\Models\Shift;
 use App\Models\VacationRequest;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -36,15 +37,22 @@ class ScheduleAvailabilityService
             ->values()
             ->all();
 
-        $targetDates = $this->resolveTargetDates($start, $end, $weekdays);
+        $targetDates = ! empty($input['target_dates'])
+            ? collect($input['target_dates'])->map(function ($date) {
+                return $date instanceof CarbonInterface
+                    ? $date->copy()->startOfDay()
+                    : Carbon::parse((string) $date)->startOfDay();
+            })->values()
+            : $this->resolveTargetDates($start, $end, $weekdays);
 
         if ($targetDates->isEmpty()) {
             return $this->failure([
-                $this->genericError('No hay fechas laborables en el rango seleccionado según los días marcados, feriados y fines de semana.'),
+                $this->genericError('No hay fechas laborables en el rango seleccionado según los días marcados y feriados.'),
             ], $targetDates);
         }
 
         $driverId = (int) ($input['driver_employee_id'] ?? 0);
+        $shiftId = (int) ($input['shift_id'] ?? 0);
         $helperIds = collect($input['helper_ids'] ?? [])
             ->map(fn ($id) => (int) $id)
             ->filter(fn ($id) => $id > 0)
@@ -77,8 +85,8 @@ class ScheduleAvailabilityService
                 continue;
             }
 
-            $blockedDates = $targetDates->filter(function (CarbonInterface $date) use ($employeeId, $excludeScheduleIds) {
-                return $this->isEmployeeBlockedOnDate($employeeId, $date, $excludeScheduleIds);
+            $blockedDates = $targetDates->filter(function (CarbonInterface $date) use ($employeeId, $shiftId, $excludeScheduleIds) {
+                return $this->isEmployeeBlockedOnDate($employeeId, $date, $shiftId, $excludeScheduleIds);
             })->values();
 
             if ($blockedDates->isEmpty()) {
@@ -93,7 +101,7 @@ class ScheduleAvailabilityService
                     'vacation',
                     $vacationDates
                 );
-                $replacement = $this->suggestReplacement($employee, $vacationDates, $excludeScheduleIds, array_merge([$driverId], $helperIds));
+                $replacement = $this->suggestReplacement($employee, $vacationDates, $shiftId, $excludeScheduleIds, array_merge([$driverId], $helperIds));
                 if ($replacement) {
                     $suggestions[] = $replacement;
                 }
@@ -108,14 +116,14 @@ class ScheduleAvailabilityService
                     'contract',
                     $contractDates
                 );
-                $replacement = $this->suggestReplacement($employee, $contractDates, $excludeScheduleIds, array_merge([$driverId], $helperIds));
+                $replacement = $this->suggestReplacement($employee, $contractDates, $shiftId, $excludeScheduleIds, array_merge([$driverId], $helperIds));
                 if ($replacement) {
                     $suggestions[] = $replacement;
                 }
                 continue;
             }
 
-            $conflictDates = $blockedDates->filter(fn (CarbonInterface $date) => $this->hasScheduleConflict($employeeId, $date, $excludeScheduleIds));
+            $conflictDates = $blockedDates->filter(fn (CarbonInterface $date) => $this->hasScheduleConflict($employeeId, $date, $shiftId, $excludeScheduleIds));
             if ($conflictDates->isNotEmpty()) {
                 $errors[] = $this->employeeError(
                     $employee,
@@ -123,7 +131,7 @@ class ScheduleAvailabilityService
                     'conflict',
                     $conflictDates
                 );
-                $replacement = $this->suggestReplacement($employee, $conflictDates, $excludeScheduleIds, array_merge([$driverId], $helperIds));
+                $replacement = $this->suggestReplacement($employee, $conflictDates, $shiftId, $excludeScheduleIds, array_merge([$driverId], $helperIds));
                 if ($replacement) {
                     $suggestions[] = $replacement;
                 }
@@ -163,7 +171,7 @@ class ScheduleAvailabilityService
         return $dates;
     }
 
-    private function isEmployeeBlockedOnDate(int $employeeId, CarbonInterface $date, array $excludeScheduleIds): bool
+    private function isEmployeeBlockedOnDate(int $employeeId, CarbonInterface $date, int $shiftId, array $excludeScheduleIds): bool
     {
         if ($this->hasApprovedVacation($employeeId, $date)) {
             return true;
@@ -173,7 +181,7 @@ class ScheduleAvailabilityService
             return true;
         }
 
-        return $this->hasScheduleConflict($employeeId, $date, $excludeScheduleIds);
+        return $this->hasScheduleConflict($employeeId, $date, $shiftId, $excludeScheduleIds);
     }
 
     private function hasApprovedVacation(int $employeeId, CarbonInterface $date): bool
@@ -198,11 +206,14 @@ class ScheduleAvailabilityService
             ->exists();
     }
 
-    private function hasScheduleConflict(int $employeeId, CarbonInterface $date, array $excludeScheduleIds): bool
+    private function hasScheduleConflict(int $employeeId, CarbonInterface $date, int $shiftId, array $excludeScheduleIds): bool
     {
+        $overlappingShiftIds = Shift::overlappingIds($shiftId);
+
         return Schedule::query()
             ->whereDate('schedule_date', $date)
-            ->whereIn('status', [Schedule::STATUS_PROGRAMADO, Schedule::STATUS_FINALIZADO])
+            ->when($overlappingShiftIds !== [], fn ($query) => $query->whereIn('shift_id', $overlappingShiftIds))
+            ->whereIn('status', Schedule::ACTIVE_STATUSES)
             ->when($excludeScheduleIds !== [], fn ($query) => $query->whereNotIn('id', $excludeScheduleIds))
             ->where(function ($query) use ($employeeId) {
                 $query->where('driver_employee_id', $employeeId)
@@ -214,7 +225,7 @@ class ScheduleAvailabilityService
     /**
      * @param  Collection<int, CarbonInterface>  $dates
      */
-    private function suggestReplacement(Employee $employee, Collection $dates, array $excludeScheduleIds, array $excludeEmployeeIds): ?array
+    private function suggestReplacement(Employee $employee, Collection $dates, int $shiftId, array $excludeScheduleIds, array $excludeEmployeeIds): ?array
     {
         $role = strtolower($employee->employeeType?->name ?? '');
         $isDriver = $role === 'conductor';
@@ -234,7 +245,7 @@ class ScheduleAvailabilityService
             ->get();
 
         foreach ($candidates as $candidate) {
-            $blocked = $dates->first(fn (CarbonInterface $date) => $this->isEmployeeBlockedOnDate($candidate->id, $date, $excludeScheduleIds));
+            $blocked = $dates->first(fn (CarbonInterface $date) => $this->isEmployeeBlockedOnDate($candidate->id, $date, $shiftId, $excludeScheduleIds));
             if ($blocked) {
                 continue;
             }

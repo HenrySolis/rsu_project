@@ -244,4 +244,39 @@ class Avance05Test extends TestCase
 
         $this->get(route('admin.schedules.modify', $schedule))->assertOk();
     }
+
+    public function test_bulk_schedules_saturday_and_sunday_and_groups_duplicate_helper_errors(): void
+    {
+        $d = $this->seedGroup();
+        $d['group']->update(['weekdays' => [6, 7]]);
+        $this->actingAsScheduler();
+
+        // Del 06/12/2026 (domingo) al 19/12/2026 (sábado) hay 2 sábados y 2 domingos = 4 días
+        $this->getJson(route('admin.schedules.bulk.groups', [
+            'start_date' => '2026-12-06',
+            'end_date' => '2026-12-19',
+        ]))
+            ->assertOk()
+            ->assertJsonPath('groups.0.dates_count', 4);
+
+        $this->postJson(route('admin.schedules.bulk.store'), $this->payload($d, '2026-12-06', '2026-12-19'))
+            ->assertOk()
+            ->assertJsonPath('count', 4);
+
+        // Ayudante repetido en el mismo grupo: se reporta agrupado una sola vez
+        $this->postJson(route('admin.schedules.bulk.validate'), [
+            'start_date' => '2026-12-20',
+            'end_date' => '2026-12-27',
+            'groups' => [[
+                'staff_group_id' => $d['group']->id,
+                'driver_employee_id' => $d['driver']->id,
+                'helper_ids' => [$d['helper']->id, $d['helper']->id],
+            ]],
+        ])
+            ->assertOk()
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('results.0.status', 'error')
+            ->assertJsonCount(1, 'results.0.errors')
+            ->assertJsonPath('results.0.errors.0.message', 'No repita ayudantes dentro del grupo.');
+    }
 }

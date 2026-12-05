@@ -22,9 +22,11 @@
 @section('content')
 <div class="card shadow-sm">
     <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        @can('maintenances.create')
         <button type="button" class="btn btn-success font-weight-bold" id="btnNewSchedule">
             <i class="fas fa-plus mr-1"></i> Agregar horario
         </button>
+        @endcan
         <span class="text-muted small">
             Periodo: <strong>{{ $maintenance->start_date->format('d/m/Y') }}</strong> al <strong>{{ $maintenance->end_date->format('d/m/Y') }}</strong>
         </span>
@@ -40,8 +42,8 @@
                     <th>Hora de inicio</th>
                     <th>Hora de fin</th>
                     <th class="text-center" style="width: 90px;">Ver días</th>
-                    <th class="text-center" style="width: 80px;">Editar</th>
-                    <th class="text-center" style="width: 80px;">Eliminar</th>
+                    @can('maintenances.edit')<th class="text-center" style="width: 80px;">Editar</th>@endcan
+                    @can('maintenances.delete')<th class="text-center" style="width: 80px;">Eliminar</th>@endcan
                 </tr>
             </thead>
             <tbody id="schedulesBody">
@@ -62,6 +64,7 @@
                                 <i class="bi bi-eye"></i>
                             </a>
                         </td>
+                        @can('maintenances.edit')
                         <td class="align-middle text-center">
                             <button type="button" class="btn btn-info btn-sm btn-edit-schedule"
                                 data-id="{{ $s->id }}"
@@ -74,6 +77,8 @@
                                 <i class="bi bi-pencil-fill text-white"></i>
                             </button>
                         </td>
+                        @endcan
+                        @can('maintenances.delete')
                         <td class="align-middle text-center">
                             <button type="button" class="btn btn-danger btn-sm btn-delete-schedule"
                                 data-id="{{ $s->id }}"
@@ -81,10 +86,11 @@
                                 <i class="bi bi-trash-fill"></i>
                             </button>
                         </td>
+                        @endcan
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="9" class="text-center text-muted py-4">No hay horarios registrados para este mantenimiento.</td>
+                        <td colspan="{{ 7 + (rsu_can('maintenances.edit') ? 1 : 0) + (rsu_can('maintenances.delete') ? 1 : 0) }}" class="text-center text-muted py-4">No hay horarios registrados para este mantenimiento.</td>
                     </tr>
                 @endforelse
             </tbody>

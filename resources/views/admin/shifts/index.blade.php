@@ -4,11 +4,15 @@
 
 @section('content')
     <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="card-header d-flex align-items-center">
             <h4 class="mb-0">Lista de Turnos</h4>
-            <button type="button" class="btn btn-info text-white" id="btnNuevo">
-                <i class="bi bi-plus-lg"></i> Nuevo Turno
-            </button>
+            <div class="ms-auto ml-auto">
+                @can('shifts.create')
+                <button type="button" class="btn btn-info text-white" id="btnNuevo">
+                    <i class="bi bi-plus-lg"></i> Nuevo Turno
+                </button>
+                @endcan
+            </div>
         </div>
         <div class="card-body table-responsive">
             <table class="table table-striped align-middle" id="DataTable" style="width:100%">
@@ -43,6 +47,20 @@
 
 @section('css')
     <style>
+        #formModal .modal-dialog {
+            max-width: min(760px, calc(100vw - 2rem));
+            margin: 1rem auto;
+        }
+
+        #formModal .modal-content,
+        #formModal .modal-body {
+            overflow-x: hidden;
+        }
+
+        #formModal .modal-body {
+            padding: 1.25rem 1.5rem;
+        }
+
         .shift-form .form-control {
             border-radius: 6px;
         }
@@ -81,11 +99,16 @@
                     data: 'id',
                     orderable: false,
                     searchable: false,
+                    visible: typeof rsuCan === 'function' && (rsuCan('shifts.edit') || rsuCan('shifts.delete')),
                     render: function(data) {
-                        return '<div class="d-flex gap-1">' +
-                            '<button type="button" class="btn btn-sm btn-primary btnEditar" data-id="' + data + '" title="Editar"><i class="bi bi-pencil-square"></i></button>' +
-                            '<button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="' + data + '" title="Eliminar"><i class="bi bi-trash3"></i></button>' +
-                            '</div>';
+                        var html = '';
+                        if (typeof rsuCan === 'function' && rsuCan('shifts.edit')) {
+                            html += '<button type="button" class="btn btn-sm btn-primary btnEditar" data-id="' + data + '" title="Editar"><i class="bi bi-pencil-square"></i></button>';
+                        }
+                        if (typeof rsuCan === 'function' && rsuCan('shifts.delete')) {
+                            html += '<button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="' + data + '" title="Eliminar"><i class="bi bi-trash3"></i></button>';
+                        }
+                        return html ? '<div class="d-flex gap-1">' + html + '</div>' : '<span class="text-muted">-</span>';
                     }
                 }
             ]

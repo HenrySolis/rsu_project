@@ -7,12 +7,16 @@
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h4 class="mb-0">Lista de Zonas</h4>
             <div class="d-flex gap-2">
+                @can('zones.map-view')
                 <a href="{{ route('admin.zones.map') }}" class="btn btn-success">
                     <i class="bi bi-map"></i> Ver Mapa de Zonas
                 </a>
+                @endcan
+                @can('zones.create')
                 <button type="button" class="btn btn-info text-white" id="btnNuevo">
                     <i class="bi bi-plus-lg"></i> Nueva Zona
                 </button>
+                @endcan
             </div>
         </div>
         <div class="card-body table-responsive">
@@ -250,11 +254,14 @@
                     orderable: false,
                     searchable: false,
                     render: function(data) {
-                        return '<div class="d-flex gap-1">' +
-                            '<button type="button" class="btn btn-sm btn-success btnVerMapa" data-id="' + data + '" title="Ver perímetro"><i class="bi bi-map"></i></button>' +
-                            '<button type="button" class="btn btn-sm btn-primary btnEditar" data-id="' + data + '" title="Editar"><i class="bi bi-pencil-square"></i></button>' +
-                            '<button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="' + data + '" title="Eliminar"><i class="bi bi-trash3"></i></button>' +
-                            '</div>';
+                        var html = '<button type="button" class="btn btn-sm btn-success btnVerMapa" data-id="' + data + '" title="Ver perímetro"><i class="bi bi-map"></i></button>';
+                        if (typeof rsuCan === 'function' && rsuCan('zones.edit')) {
+                            html += '<button type="button" class="btn btn-sm btn-primary btnEditar" data-id="' + data + '" title="Editar"><i class="bi bi-pencil-square"></i></button>';
+                        }
+                        if (typeof rsuCan === 'function' && rsuCan('zones.delete')) {
+                            html += '<button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="' + data + '" title="Eliminar"><i class="bi bi-trash3"></i></button>';
+                        }
+                        return '<div class="d-flex gap-1">' + html + '</div>';
                     }
                 }
             ]
@@ -263,6 +270,7 @@
         var editorMap = null;
         var editorPolygon = null;
         var editorLayer = null;
+        var editorReferenceZones = [];
         var viewerMap = null;
 
         function openZoneForm(url, title) {
@@ -347,6 +355,45 @@
             return points;
         }
 
+        function getOverlappingReferenceZones() {
+            if (!window.RsuZoneMapLayers) {
+                return [];
+            }
+            var refs = editorReferenceZones;
+            if (!refs.length) {
+                try {
+                    refs = JSON.parse($('#zoneMap').attr('data-reference-zones') || '[]');
+                } catch (error) {
+                    refs = [];
+                }
+            }
+            if (!refs.length) {
+                return [];
+            }
+            return window.RsuZoneMapLayers.findOverlappingZones(validCoordinateRows(), refs);
+        }
+
+        function updateZoneOverlapWarning() {
+            var $warning = $('#zoneOverlapWarning');
+            if (!$warning.length) return [];
+
+            var overlaps = getOverlappingReferenceZones();
+            if (!overlaps.length) {
+                $warning.addClass('d-none').empty();
+                return [];
+            }
+
+            var names = overlaps.map(function(zone) {
+                return escapeZoneHtml(zone.name);
+            }).join(', ');
+
+            $warning
+                .html('<i class="bi bi-exclamation-triangle-fill me-1"></i> <strong>Advertencia de superposición:</strong> el perímetro se superpone con: <strong>' + names + '</strong>. Puedes ajustarlo o continuar bajo confirmación.')
+                .removeClass('d-none');
+
+            return overlaps;
+        }
+
         function refreshEditorPolygon(fit) {
             if (!editorMap || !editorLayer) return;
             editorLayer.clearLayers();
@@ -363,6 +410,7 @@
             } else {
                 editorPolygon = null;
             }
+            updateZoneOverlapWarning();
         }
 
         function writeCoordinateRows(points) {
@@ -392,6 +440,7 @@
             } catch (error) {
                 references = [];
             }
+            editorReferenceZones = references;
 
             editorMap = L.map($mapElement[0]).setView([-6.7535, -79.8435], 14);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -462,6 +511,7 @@
             });
 
             if (bounds.length) editorMap.fitBounds(L.latLngBounds(bounds), { padding: [18, 18], maxZoom: 15 });
+            updateZoneOverlapWarning();
             window.setTimeout(function() { editorMap.invalidateSize(); }, 100);
         }
 
@@ -470,6 +520,7 @@
             editorMap = null;
             editorPolygon = null;
             editorLayer = null;
+            editorReferenceZones = [];
         });
 
         $(document).on('click', '#btnAddCoordinate', function() {
@@ -500,9 +551,7 @@
             writeCoordinateRows([]);
         });
 
-        $(document).on('submit', '.frmZone', function(event) {
-            event.preventDefault();
-            var form = this;
+        function submitZoneForm(form) {
             var button = $(form).find('[type="submit"]');
             button.prop('disabled', true);
             $.ajax({
@@ -520,6 +569,35 @@
                 Swal.fire({ title: 'Ocurrió un error', text: zoneErrorMessage(error), icon: 'error' });
             }).always(function() {
                 button.prop('disabled', false);
+            });
+        }
+
+        $(document).on('submit', '.frmZone', function(event) {
+            event.preventDefault();
+            var form = this;
+            var overlaps = getOverlappingReferenceZones();
+
+            if (!overlaps.length) {
+                submitZoneForm(form);
+                return;
+            }
+
+            var isEdit = String($(form).find('input[name="_method"]').val() || '').toUpperCase() === 'PUT';
+            var zoneNames = overlaps.map(function(zone) {
+                return escapeZoneHtml(zone.name);
+            }).join(', ');
+
+            Swal.fire({
+                title: 'Advertencia de superposición',
+                html: 'Esta zona se superpone con: <strong>' + zoneNames + '</strong>.<br>¿Desea ' + (isEdit ? 'actualizar' : 'registrar') + ' igualmente?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: isEdit ? 'Sí, actualizar igualmente' : 'Sí, registrar igualmente',
+                cancelButtonText: 'Cancelar'
+            }).then(function(result) {
+                if (result.isConfirmed) {
+                    submitZoneForm(form);
+                }
             });
         });
 

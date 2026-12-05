@@ -6,9 +6,11 @@
     <div class="card">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h4 class="mb-0">Lista de Grupos de Personal</h4>
+            @can('employeegroups.create')
             <button type="button" class="btn btn-primary" id="btnNuevo">
                 <i class="bi bi-plus-lg"></i> Nuevo Grupo
             </button>
+            @endcan
         </div>
         <div class="card-body table-responsive">
             <table class="table table-striped align-middle" id="DataTable" style="width:100%">
@@ -287,6 +289,9 @@
                     orderable: false,
                     render: function(data, type, row) {
                         var active = data === 'Activo';
+                        if (typeof rsuCan !== 'function' || !rsuCan('employeegroups.edit')) {
+                            return '<span class="badge ' + (active ? 'bg-success' : 'bg-secondary') + '">' + escapeStaffGroupHtml(data) + '</span>';
+                        }
                         return '<button type="button" class="btn btn-sm staff-group-status-toggle ' +
                             (active ? 'btn-success' : 'btn-outline-secondary') +
                             '" data-id="' + row.id + '" title="' + (active ? 'Clic para desactivar' : 'Clic para activar') + '">' +
@@ -300,11 +305,16 @@
                     data: 'id',
                     orderable: false,
                     searchable: false,
+                    visible: typeof rsuCan === 'function' && (rsuCan('employeegroups.edit') || rsuCan('employeegroups.delete')),
                     render: function(data) {
-                        return '<div class="d-flex gap-1">' +
-                            '<button type="button" class="btn btn-sm btn-warning btnEditar" data-id="' + data + '" title="Editar"><i class="bi bi-pencil-square"></i></button>' +
-                            '<button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="' + data + '" title="Eliminar"><i class="bi bi-trash3"></i></button>' +
-                            '</div>';
+                        var html = '';
+                        if (typeof rsuCan === 'function' && rsuCan('employeegroups.edit')) {
+                            html += '<button type="button" class="btn btn-sm btn-warning btnEditar" data-id="' + data + '" title="Editar"><i class="bi bi-pencil-square"></i></button>';
+                        }
+                        if (typeof rsuCan === 'function' && rsuCan('employeegroups.delete')) {
+                            html += '<button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="' + data + '" title="Eliminar"><i class="bi bi-trash3"></i></button>';
+                        }
+                        return html ? '<div class="d-flex gap-1">' + html + '</div>' : '<span class="text-muted">-</span>';
                     }
                 }
             ]
@@ -337,9 +347,26 @@
             );
         });
 
-        $(document).on('submit', '.frmStaffGroup', function(event) {
-            event.preventDefault();
-            var form = this;
+        function buildConflictHtml(conflict) {
+            var items = (conflict && conflict.items) ? conflict.items : [];
+            if (!items.length) return '';
+
+            var listHtml = items.map(function(item) {
+                return '<li class="mb-1">' +
+                    '<strong>' + escapeStaffGroupHtml(item.group_name) + '</strong> ' +
+                    '(Zona: <strong>' + escapeStaffGroupHtml(item.zone_name) + '</strong>, ' +
+                    'Turno: <strong>' + escapeStaffGroupHtml(item.shift_name) + '</strong>, ' +
+                    'Días que se cruzan: <strong>' + escapeStaffGroupHtml(item.days_text) + '</strong>)' +
+                    '</li>';
+            }).join('');
+
+            return '<div class="text-start">' +
+                '<p class="mb-2">Ya existe al menos un grupo <strong>Activo</strong> que comparte la misma Zona, Turno y día(s):</p>' +
+                '<ul class="mb-0 ps-3">' + listHtml + '</ul>' +
+                '</div>';
+        }
+
+        function submitStaffGroupForm(form) {
             var button = $(form).find('[type="submit"]');
             button.prop('disabled', true);
             $.ajax({
@@ -354,10 +381,43 @@
                 staffGroupsTable.ajax.reload(null, false);
                 Swal.fire('Proceso exitoso', response.message, 'success');
             }).fail(function(error) {
+                var response = error.responseJSON || {};
+                if (error.status === 422 && response.conflict && response.conflict.items && response.conflict.items.length) {
+                    var html = buildConflictHtml(response.conflict);
+                    if (response.conflict.can_save_as_inactive) {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Conflicto de grupo activo',
+                            html: html + '<p class="mt-3 mb-0 text-start">¿Desea guardarlo igualmente como <strong>Inactivo</strong>?</p>',
+                            showCancelButton: true,
+                            confirmButtonText: 'Sí, guardar como Inactivo',
+                            cancelButtonText: 'Cancelar'
+                        }).then(function(result) {
+                            if (result.isConfirmed) {
+                                $(form).find('[name="status"]').val('Inactivo');
+                                submitStaffGroupForm(form);
+                            }
+                        });
+                        return;
+                    }
+
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'No se puede activar el grupo',
+                        html: html + '<p class="mt-3 mb-0 text-start">Cambie la zona, el turno o los días, o desactive primero el grupo en conflicto.</p>'
+                    });
+                    return;
+                }
+
                 Swal.fire({ title: 'Ocurrió un error', text: staffGroupErrorMessage(error), icon: 'error' });
             }).always(function() {
                 button.prop('disabled', false);
             });
+        }
+
+        $(document).on('submit', '.frmStaffGroup', function(event) {
+            event.preventDefault();
+            submitStaffGroupForm(this);
         });
 
         $(document).on('click', '.staff-group-status-toggle', function() {
@@ -376,6 +436,16 @@
                 staffGroupsTable.ajax.reload(null, false);
                 Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: response.message, showConfirmButton: false, timer: 2200 });
             }).fail(function(error) {
+                var response = error.responseJSON || {};
+                if (error.status === 422 && response.conflict && response.conflict.items && response.conflict.items.length) {
+                    var html = buildConflictHtml(response.conflict);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'No se puede activar el grupo',
+                        html: html + '<p class="mt-3 mb-0 text-start">Resuelva el cruce (cambiando zona, turno, días o desactivando el otro grupo) antes de activarlo.</p>'
+                    });
+                    return;
+                }
                 Swal.fire({ title: 'Ocurrió un error', text: staffGroupErrorMessage(error), icon: 'error' });
             }).always(function() {
                 button.prop('disabled', false);

@@ -53,14 +53,16 @@ class ScheduleBulkProgrammingService
      */
     public function groupsForRange(CarbonInterface $start, CarbonInterface $end, ?int $shiftId = null): array
     {
+        $activeHolidayDates = $this->activeHolidayDatesBetween($start, $end);
+
         return StaffGroup::query()
             ->with(['shift', 'zone', 'vehicle', 'driver.employeeType', 'helpers.employeeType'])
             ->where('status', 'Activo')
             ->when($shiftId, fn ($query) => $query->where('shift_id', $shiftId))
             ->orderBy('name')
             ->get()
-            ->map(function (StaffGroup $group) use ($start, $end) {
-                $dates = $this->availability->resolveTargetDates($start, $end, $group->weekdays ?? []);
+            ->map(function (StaffGroup $group) use ($start, $end, $activeHolidayDates) {
+                $dates = $this->resolveGroupTargetDates($start, $end, $group->weekdays ?? [], $activeHolidayDates);
 
                 return [
                     'id' => $group->id,
@@ -97,12 +99,13 @@ class ScheduleBulkProgrammingService
             ->get()
             ->keyBy('id');
 
+        $activeHolidayDates = $this->activeHolidayDatesBetween($start, $end);
         $results = [];
         $okCount = 0;
         $errorCount = 0;
         $skippedCount = 0;
 
-        // Control de cruces dentro del mismo lote: [employeeId][date] => nombre de grupo
+        // Control de cruces dentro del mismo lote: [employeeId|shiftId][date] => nombre de grupo
         $employeeUsage = [];
         // [vehicleId|shiftId][date] => nombre de grupo
         $vehicleUsage = [];
@@ -114,19 +117,22 @@ class ScheduleBulkProgrammingService
             }
 
             $driverId = (int) ($row['driver_employee_id'] ?? 0);
-            $helperIds = collect($row['helper_ids'] ?? [])
+            $rawHelperIds = collect($row['helper_ids'] ?? [])
                 ->map(fn ($id) => (int) $id)
                 ->filter(fn ($id) => $id > 0)
-                ->unique()
                 ->values()
                 ->all();
+            $hasDuplicateHelpers = count($rawHelperIds) !== count(array_unique($rawHelperIds));
+            $helperIds = array_values(array_unique($rawHelperIds));
 
             $weekdays = array_map('intval', $group->weekdays ?? []);
-            $dates = $this->availability->resolveTargetDates($start, $end, $weekdays);
+            $dates = $this->resolveGroupTargetDates($start, $end, $weekdays, $activeHolidayDates);
 
             $result = [
                 'staff_group_id' => $group->id,
                 'group' => $group->name,
+                'zone' => $group->zone?->name,
+                'shift' => $group->shift?->name,
                 'status' => 'ok',
                 'dates_count' => $dates->count(),
                 'errors' => [],
@@ -135,20 +141,22 @@ class ScheduleBulkProgrammingService
 
             if ($dates->isEmpty()) {
                 $result['status'] = 'skipped';
-                $result['message'] = 'Sin fechas laborables en el rango según los días del grupo, feriados y fines de semana. No se programará.';
+                $result['message'] = 'Sin fechas disponibles en el rango según los días del grupo y feriados activos. No se programará.';
                 $results[] = $result;
                 $skippedCount++;
 
                 continue;
             }
 
-            $errors = $this->structuralErrors($group, $driverId, $helperIds);
+            $errors = $this->structuralErrors($group, $driverId, $helperIds, $hasDuplicateHelpers);
 
             if ($errors === []) {
                 $availability = $this->availability->validate([
                     'start_date' => $start->toDateString(),
                     'end_date' => $end->toDateString(),
                     'weekdays' => $weekdays,
+                    'target_dates' => $dates,
+                    'shift_id' => $group->shift_id,
                     'driver_employee_id' => $driverId,
                     'helper_ids' => $helperIds,
                 ]);
@@ -161,6 +169,8 @@ class ScheduleBulkProgrammingService
                 $errors = array_merge($errors, $this->vehicleConflicts($group, $dates));
                 $errors = array_merge($errors, $this->batchConflicts($group, $driverId, $helperIds, $dates, $employeeUsage, $vehicleUsage));
             }
+
+            $errors = $this->deduplicateErrors($errors);
 
             if ($errors !== []) {
                 $result['status'] = 'error';
@@ -205,7 +215,9 @@ class ScheduleBulkProgrammingService
         $batchUuid = (string) Str::uuid();
         $created = 0;
 
-        DB::transaction(function () use ($okRows, $rowsByGroup, $groups, $start, $end, $batchUuid, $userId, &$created) {
+        $activeHolidayDates = $this->activeHolidayDatesBetween($start, $end);
+
+        DB::transaction(function () use ($okRows, $rowsByGroup, $groups, $start, $end, $activeHolidayDates, $batchUuid, $userId, &$created) {
             foreach ($okRows as $groupId) {
                 /** @var StaffGroup $group */
                 $group = $groups->get($groupId);
@@ -214,7 +226,7 @@ class ScheduleBulkProgrammingService
                 $helperIds = collect($row['helper_ids'] ?? [])->map(fn ($id) => (int) $id)->filter()->unique()->values()->all();
                 $driverId = (int) $row['driver_employee_id'];
 
-                foreach ($this->availability->resolveTargetDates($start, $end, $weekdays) as $date) {
+                foreach ($this->resolveGroupTargetDates($start, $end, $weekdays, $activeHolidayDates) as $date) {
                     $schedule = Schedule::create([
                         'batch_uuid' => $batchUuid,
                         'schedule_date' => $date->toDateString(),
@@ -262,12 +274,16 @@ class ScheduleBulkProgrammingService
      * @param  array<int>  $helperIds
      * @return array<int, array<string, mixed>>
      */
-    private function structuralErrors(StaffGroup $group, int $driverId, array $helperIds): array
+    private function structuralErrors(StaffGroup $group, int $driverId, array $helperIds, bool $hasDuplicateHelpers = false): array
     {
         $errors = [];
 
         if ($driverId <= 0 || ! Employee::query()->whereKey($driverId)->exists()) {
             $errors[] = $this->generalError('Seleccione un conductor válido para el grupo.');
+        }
+
+        if ($hasDuplicateHelpers) {
+            $errors[] = $this->generalError('No repita ayudantes dentro del grupo.');
         }
 
         if ($driverId > 0 && in_array($driverId, $helperIds, true)) {
@@ -286,6 +302,78 @@ class ScheduleBulkProgrammingService
         }
 
         return $errors;
+    }
+
+    /**
+     * @return Collection<string, int>
+     */
+    private function activeHolidayDatesBetween(CarbonInterface $start, CarbonInterface $end): Collection
+    {
+        return Holiday::query()
+            ->where('status', 'Activo')
+            ->whereBetween('holiday_date', [$start->toDateString(), $end->toDateString()])
+            ->pluck('holiday_date')
+            ->map(fn ($date) => Carbon::parse($date)->toDateString())
+            ->flip();
+    }
+
+    /**
+     * Fechas del rango que coinciden con los días configurados del grupo (1=Lun..7=Dom),
+     * contabilizando sábados y domingos si el grupo los incluye y excluyendo feriados activos.
+     *
+     * @param  array<int>  $weekdays
+     * @param  Collection<string, int>|null  $activeHolidayDates
+     * @return Collection<int, CarbonInterface>
+     */
+    public function resolveGroupTargetDates(CarbonInterface $start, CarbonInterface $end, array $weekdays, ?Collection $activeHolidayDates = null): Collection
+    {
+        $allowedWeekdays = collect($weekdays)
+            ->map(fn ($day) => (int) $day)
+            ->filter(fn ($day) => $day >= 1 && $day <= 7)
+            ->unique()
+            ->all();
+
+        if ($allowedWeekdays === []) {
+            return collect();
+        }
+
+        $activeHolidayDates ??= $this->activeHolidayDatesBetween($start, $end);
+        $dates = collect();
+        $cursor = $start->copy()->startOfDay();
+        $limit = $end->copy()->startOfDay();
+
+        while ($cursor->lte($limit)) {
+            if (
+                in_array($cursor->isoWeekday(), $allowedWeekdays, true)
+                && ! $activeHolidayDates->has($cursor->toDateString())
+            ) {
+                $dates->push($cursor->copy());
+            }
+            $cursor->addDay();
+        }
+
+        return $dates;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $errors
+     * @return array<int, array<string, mixed>>
+     */
+    private function deduplicateErrors(array $errors): array
+    {
+        $seen = [];
+        $unique = [];
+
+        foreach ($errors as $error) {
+            $key = ($error['employee_id'] ?? '').'|'.($error['message'] ?? '');
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $unique[] = $error;
+        }
+
+        return $unique;
     }
 
     /**
@@ -334,16 +422,18 @@ class ScheduleBulkProgrammingService
         $errors = [];
         $dateStrings = $dates->map(fn (CarbonInterface $date) => $date->toDateString())->all();
 
+        $employeeIds = array_values(array_unique(array_filter(array_merge([$driverId], $helperIds), fn ($id) => $id > 0)));
         $people = Employee::query()
-            ->whereIn('id', array_merge([$driverId], $helperIds))
+            ->whereIn('id', $employeeIds)
             ->get()
             ->keyBy('id');
 
-        foreach (array_merge([$driverId], $helperIds) as $employeeId) {
+        foreach ($employeeIds as $employeeId) {
+            $employeeKey = $employeeId.'|'.$group->shift_id;
             $clash = [];
             foreach ($dateStrings as $date) {
-                if (isset($employeeUsage[$employeeId][$date])) {
-                    $clash[$date] = $employeeUsage[$employeeId][$date];
+                if (isset($employeeUsage[$employeeKey][$date])) {
+                    $clash[$date] = $employeeUsage[$employeeKey][$date];
                 }
             }
 
@@ -353,13 +443,13 @@ class ScheduleBulkProgrammingService
                     'type' => 'batch',
                     'employee_id' => $employeeId,
                     'employee_name' => $employee ? trim($employee->names.' '.$employee->last_names) : null,
-                    'message' => 'Está asignado también al grupo "'.collect($clash)->first().'" en las mismas fechas (afecta '.count($clash).' día(s)).',
+                    'message' => 'Está asignado también al grupo "'.collect($clash)->first().'" en el mismo turno y fechas (afecta '.count($clash).' día(s)).',
                     'affected_dates' => array_keys($clash),
                 ];
             }
 
             foreach ($dateStrings as $date) {
-                $employeeUsage[$employeeId][$date] ??= $group->name;
+                $employeeUsage[$employeeKey][$date] ??= $group->name;
             }
         }
 

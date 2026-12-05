@@ -60,14 +60,18 @@
             </div>
             <div class="col-12">
                 {!! Form::label('images', 'Imágenes del vehículo') !!}
-                <input type="file" name="images[]" id="vehicleImages" class="form-control" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" multiple>
-                <small class="text-muted">Puede seleccionar varias imágenes. Cada una se guarda en la galería del vehículo.</small>
+                @can('vehicles.manage-images')
+                    <input type="file" name="images[]" id="vehicleImages" class="form-control" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" multiple>
+                    <small class="text-muted">Puede seleccionar varias imágenes. Cada una se guarda en la galería del vehículo.</small>
+                @endcan
                 <div id="vehicleGallery" class="vehicle-gallery" data-vehicle-id="{{ $vehicle->id ?? '' }}">
                     @if (isset($vehicle))
                         @foreach ($vehicle->images as $image)
                             <figure data-id="{{ $image->id }}">
                                 <img src="{{ str_starts_with($image->path, '/') ? $image->path : asset($image->path) }}" alt="Imagen del vehículo">
-                                <button type="button" class="btn-remove-image btnEliminarImagen" data-id="{{ $image->id }}" aria-label="Quitar imagen">&times;</button>
+                                @can('vehicles.manage-images')
+                                    <button type="button" class="btn-remove-image btnEliminarImagen" data-id="{{ $image->id }}" aria-label="Quitar imagen">&times;</button>
+                                @endcan
                             </figure>
                         @endforeach
                     @endif

@@ -30,6 +30,15 @@
                 </label>
             </div>
 
+            @if (! empty($isAdminUser))
+                <div class="alert alert-info d-flex align-items-center gap-2 mb-3">
+                    <i class="bi bi-shield-lock-fill fs-5"></i>
+                    <div>
+                        <strong>Rol Administrador protegido:</strong> Los permisos críticos de gestión de usuarios y permisos están bloqueados para evitar la revocación accidental del acceso administrativo.
+                    </div>
+                </div>
+            @endif
+
             @foreach($modules as $module)
                 @php
                     $modulePermNames = collect($module['groups'])
@@ -58,16 +67,28 @@
                                         'manage' => 'bi-gear-fill',
                                         default => 'bi-eye-fill',
                                     };
-                                    $checked = in_array($perm['name'], $assigned, true);
+                                    $isProtected = ! empty($isAdminUser) && in_array($perm['name'], $criticalAdminPermissions ?? [], true);
+                                    $checked = $isProtected || in_array($perm['name'], $assigned, true);
                                 @endphp
-                                <label class="rsu-perm-card mb-0">
+                                <label class="rsu-perm-card mb-0" @if($isProtected) title="Permiso crítico protegido para el rol Administrador" @endif>
                                     <span class="rsu-perm-icon tone-{{ $tone }}"><i class="bi {{ $icon }}"></i></span>
                                     <span class="rsu-perm-copy">
-                                        <strong>{{ $perm['label'] }}</strong>
+                                        <strong>
+                                            {{ $perm['label'] }}
+                                            @if ($isProtected)
+                                                <i class="bi bi-lock-fill text-muted ms-1"></i>
+                                            @endif
+                                        </strong>
                                         <small>{{ $perm['name'] }}</small>
                                     </span>
+                                    @if ($isProtected)
+                                        <input type="hidden" name="permissions[]" value="{{ $perm['name'] }}">
+                                    @endif
                                     <input type="checkbox" class="form-check-input rsu-perm-check perm-checkbox"
-                                           name="permissions[]" value="{{ $perm['name'] }}" @checked($checked)>
+                                           @if (! $isProtected) name="permissions[]" @endif
+                                           value="{{ $perm['name'] }}"
+                                           @checked($checked)
+                                           @disabled($isProtected)>
                                 </label>
                             @endforeach
                         </div>
@@ -101,14 +122,16 @@ $(function () {
 
     $('.select-module-all').on('change', function () {
         const on = $(this).is(':checked');
-        $(this).closest('.rsu-perm-module').find('.perm-checkbox').prop('checked', on);
+        $(this).closest('.rsu-perm-module').find('.perm-checkbox:not(:disabled)').prop('checked', on);
+        syncModuleAll($(this).closest('.rsu-perm-module'));
         syncGlobalAll();
     });
 
     $('#selectAllGlobal').on('change', function () {
         const on = $(this).is(':checked');
-        $('.perm-checkbox').prop('checked', on);
-        $('.select-module-all').prop('checked', on);
+        $('.perm-checkbox:not(:disabled)').prop('checked', on);
+        $('.rsu-perm-module').each(function () { syncModuleAll($(this)); });
+        syncGlobalAll();
     });
 
     $(document).on('change', '.perm-checkbox', function () {

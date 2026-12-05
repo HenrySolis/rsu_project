@@ -72,6 +72,7 @@
             </button>
         </div>
         <div id="zoneMapUsedLegend" class="zone-map-used-legend mb-2" aria-live="polite"></div>
+        <div id="zoneOverlapWarning" class="alert alert-warning d-none py-2 px-3 mb-2" role="alert"></div>
         <div
             id="zoneMap"
             class="zone-map zone-map-editor"

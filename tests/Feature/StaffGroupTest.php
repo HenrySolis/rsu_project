@@ -50,6 +50,18 @@ class StaffGroupTest extends TestCase
             'status' => 'Activo',
         ]);
 
+        $helperTwo = Employee::query()->create([
+            'employee_type_id' => $helperType->id,
+            'dni' => '87654322',
+            'names' => 'Luis',
+            'last_names' => 'Torres',
+            'birth_date' => '1993-03-03',
+            'email' => 'helper2@example.com',
+            'password' => bcrypt('secret'),
+            'address' => 'Chiclayo',
+            'status' => 'Activo',
+        ]);
+
         $shift = Shift::query()->create([
             'name' => 'Mañana',
             'start_time' => '06:00:00',
@@ -88,7 +100,7 @@ class StaffGroupTest extends TestCase
             'color_id' => $color->id,
         ]);
 
-        return compact('shift', 'zone', 'vehicle', 'driver', 'helper');
+        return compact('shift', 'zone', 'vehicle', 'driver', 'helper', 'helperTwo');
     }
 
     public function test_staff_groups_crud_and_status_toggle(): void
@@ -106,13 +118,13 @@ class StaffGroupTest extends TestCase
             'zone_id' => $deps['zone']->id,
             'vehicle_id' => $deps['vehicle']->id,
             'driver_employee_id' => $deps['driver']->id,
-            'helper_ids' => [$deps['helper']->id],
+            'helper_ids' => [$deps['helper']->id, $deps['helperTwo']->id],
             'weekdays' => [1, 3, 5],
             'status' => 'Activo',
         ])->assertOk()->assertJsonPath('group.name', 'GRUPO A');
 
         $group = StaffGroup::query()->where('name', 'GRUPO A')->firstOrFail();
-        $this->assertCount(1, $group->helpers);
+        $this->assertCount(2, $group->helpers);
 
         $this->get(route('admin.staff-groups.edit', $group))->assertOk();
 
@@ -122,7 +134,7 @@ class StaffGroupTest extends TestCase
             'zone_id' => $deps['zone']->id,
             'vehicle_id' => $deps['vehicle']->id,
             'driver_employee_id' => $deps['driver']->id,
-            'helper_ids' => [$deps['helper']->id],
+            'helper_ids' => [$deps['helper']->id, $deps['helperTwo']->id],
             'weekdays' => [2, 4],
             'status' => 'Activo',
         ])->assertOk()->assertJsonPath('group.name', 'GRUPO A ACTUALIZADO');
@@ -135,5 +147,89 @@ class StaffGroupTest extends TestCase
             ->assertOk();
 
         $this->assertDatabaseMissing('staff_groups', ['id' => $group->id]);
+    }
+
+    public function test_empty_helper_slots_are_filtered_and_missing_helpers_return_single_message(): void
+    {
+        $deps = $this->seedDependencies();
+        $this->actingAs(User::factory()->create());
+        $this->withHeader('Accept', 'application/json');
+
+        $this->post(route('admin.staff-groups.store'), [
+            'name' => 'GRUPO INCOMPLETO',
+            'shift_id' => $deps['shift']->id,
+            'zone_id' => $deps['zone']->id,
+            'vehicle_id' => $deps['vehicle']->id,
+            'driver_employee_id' => $deps['driver']->id,
+            'helper_ids' => [$deps['helper']->id, '', null],
+            'weekdays' => [1, 3],
+            'status' => 'Activo',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('helper_ids')
+            ->assertJsonMissingValidationErrors(['helper_ids.1', 'helper_ids.2'])
+            ->assertJsonPath('errors.helper_ids.0', 'Falta asignar 1 ayudante para completar la capacidad del vehículo.');
+    }
+
+    public function test_active_group_conflict_blocks_activation_and_allows_inactive_creation(): void
+    {
+        $deps = $this->seedDependencies();
+        $this->actingAs(User::factory()->create());
+        $this->withHeader('Accept', 'application/json');
+
+        $this->post(route('admin.staff-groups.store'), [
+            'name' => 'GRUPO PRINCIPAL',
+            'shift_id' => $deps['shift']->id,
+            'zone_id' => $deps['zone']->id,
+            'vehicle_id' => $deps['vehicle']->id,
+            'driver_employee_id' => $deps['driver']->id,
+            'helper_ids' => [$deps['helper']->id, $deps['helperTwo']->id],
+            'weekdays' => [1, 3, 5],
+            'status' => 'Activo',
+        ])->assertOk();
+
+        $this->post(route('admin.staff-groups.store'), [
+            'name' => 'GRUPO CONFLICTO',
+            'shift_id' => $deps['shift']->id,
+            'zone_id' => $deps['zone']->id,
+            'vehicle_id' => $deps['vehicle']->id,
+            'driver_employee_id' => $deps['driver']->id,
+            'helper_ids' => [$deps['helper']->id, $deps['helperTwo']->id],
+            'weekdays' => [3, 6],
+            'status' => 'Activo',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonPath('conflict.can_save_as_inactive', true)
+            ->assertJsonPath('conflict.items.0.group_name', 'GRUPO PRINCIPAL');
+
+        $this->post(route('admin.staff-groups.store'), [
+            'name' => 'GRUPO CONFLICTO',
+            'shift_id' => $deps['shift']->id,
+            'zone_id' => $deps['zone']->id,
+            'vehicle_id' => $deps['vehicle']->id,
+            'driver_employee_id' => $deps['driver']->id,
+            'helper_ids' => [$deps['helper']->id, $deps['helperTwo']->id],
+            'weekdays' => [3, 6],
+            'status' => 'Inactivo',
+        ])->assertOk();
+
+        $inactiveGroup = StaffGroup::query()->where('name', 'GRUPO CONFLICTO')->firstOrFail();
+
+        $this->patch(route('admin.staff-groups.toggle-status', $inactiveGroup))
+            ->assertUnprocessable()
+            ->assertJsonPath('conflict.can_save_as_inactive', false);
+
+        $this->put(route('admin.staff-groups.update', $inactiveGroup), [
+            'name' => 'GRUPO CONFLICTO',
+            'shift_id' => $deps['shift']->id,
+            'zone_id' => $deps['zone']->id,
+            'vehicle_id' => $deps['vehicle']->id,
+            'driver_employee_id' => $deps['driver']->id,
+            'helper_ids' => [$deps['helper']->id, $deps['helperTwo']->id],
+            'weekdays' => [3, 6],
+            'status' => 'Activo',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonPath('conflict.can_save_as_inactive', false);
     }
 }

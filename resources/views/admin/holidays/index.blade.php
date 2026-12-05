@@ -6,12 +6,14 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h4 class="mb-0">Listado de Feriados</h4>
         <div class="d-flex flex-wrap gap-2">
+            @can('holidays.create')
             <button type="button" class="btn btn-success" id="btnLoadPeru">
                 <i class="bi bi-calendar2-week"></i> Cargar Feriados Perú
             </button>
             <button type="button" class="btn btn-primary" id="btnNuevo">
                 <i class="bi bi-plus-lg"></i> Nuevo Feriado
             </button>
+            @endcan
         </div>
     </div>
 
@@ -226,6 +228,9 @@
                     orderable: false,
                     render: function(data, type, row) {
                         var active = data === 'Activo';
+                        if (typeof rsuCan !== 'function' || !rsuCan('holidays.edit')) {
+                            return '<span class="badge ' + (active ? 'bg-success' : 'bg-secondary') + '">' + escapeHolidayHtml(data) + '</span>';
+                        }
                         return '<button type="button" class="btn btn-sm holiday-status-toggle ' +
                             (active ? 'btn-success' : 'btn-outline-secondary') +
                             '" data-id="' + row.id + '" title="' + (active ? 'Clic para desactivar' : 'Clic para activar') + '">' +
@@ -245,11 +250,16 @@
                     data: 'id',
                     orderable: false,
                     searchable: false,
+                    visible: typeof rsuCan === 'function' && (rsuCan('holidays.edit') || rsuCan('holidays.delete')),
                     render: function(data) {
-                        return '<div class="d-flex gap-1">' +
-                            '<button type="button" class="btn btn-sm btn-warning btnEditar" data-id="' + data + '" title="Editar"><i class="bi bi-pencil-square"></i></button>' +
-                            '<button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="' + data + '" title="Eliminar"><i class="bi bi-trash3"></i></button>' +
-                            '</div>';
+                        var html = '';
+                        if (typeof rsuCan === 'function' && rsuCan('holidays.edit')) {
+                            html += '<button type="button" class="btn btn-sm btn-warning btnEditar" data-id="' + data + '" title="Editar"><i class="bi bi-pencil-square"></i></button>';
+                        }
+                        if (typeof rsuCan === 'function' && rsuCan('holidays.delete')) {
+                            html += '<button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="' + data + '" title="Eliminar"><i class="bi bi-trash3"></i></button>';
+                        }
+                        return html ? '<div class="d-flex gap-1">' + html + '</div>' : '<span class="text-muted">-</span>';
                     }
                 }
             ]

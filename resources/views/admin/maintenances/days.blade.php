@@ -34,7 +34,7 @@
                     <th>Observación</th>
                     <th class="text-center" style="width: 150px;">Imagen</th>
                     <th class="text-center" style="width: 150px;">Estado</th>
-                    <th class="text-center" style="width: 90px;">Editar</th>
+                    @can('maintenances.edit')<th class="text-center" style="width: 90px;">Editar</th>@endcan
                 </tr>
             </thead>
             <tbody id="daysBody">
@@ -60,6 +60,7 @@
                                 <span class="badge bg-warning text-dark px-3 py-2">Pendiente</span>
                             @endif
                         </td>
+                        @can('maintenances.edit')
                         <td class="align-middle text-center">
                             <button type="button" class="btn btn-info btn-sm btn-edit-day"
                                 data-id="{{ $d->id }}"
@@ -69,10 +70,11 @@
                                 <i class="bi bi-pencil-fill text-white"></i>
                             </button>
                         </td>
+                        @endcan
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="text-center text-muted py-4">No hay días generados para este horario.</td>
+                        <td colspan="{{ rsu_can('maintenances.edit') ? 5 : 4 }}" class="text-center text-muted py-4">No hay días generados para este horario.</td>
                     </tr>
                 @endforelse
             </tbody>

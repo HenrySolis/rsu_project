@@ -10,6 +10,7 @@ use App\Models\Vehicle;
 use App\Services\ScheduleDashboardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 class ScheduleDashboardController extends Controller
 {
     public function __construct(private ScheduleDashboardService $dashboardService) {}
@@ -70,10 +71,60 @@ class ScheduleDashboardController extends Controller
             ->values()
             ->all();
 
+        $driverId = (int) $validated['driver_employee_id'];
+        $targetShiftId = (int) $validated['shift_id'];
+        $targetVehicleId = (int) $validated['vehicle_id'];
+
+        if (in_array($driverId, $helperIds, true)) {
+            throw ValidationException::withMessages([
+                'helper_ids' => ['El conductor no puede repetirse como ayudante en la misma programación.'],
+            ]);
+        }
+
+        $overlappingShiftIds = Shift::overlappingIds($targetShiftId);
+        $dateLabel = $schedule->schedule_date?->format('d/m/Y') ?? (string) $schedule->schedule_date;
+
+        foreach (array_values(array_unique(array_merge([$driverId], $helperIds))) as $employeeId) {
+            $conflict = Schedule::query()
+                ->whereKeyNot($schedule->id)
+                ->whereDate('schedule_date', $schedule->schedule_date)
+                ->whereIn('status', Schedule::ACTIVE_STATUSES)
+                ->whereIn('shift_id', $overlappingShiftIds)
+                ->where(function ($query) use ($employeeId) {
+                    $query->where('driver_employee_id', $employeeId)
+                        ->orWhereHas('helpers', fn ($helperQuery) => $helperQuery->where('employees.id', $employeeId));
+                })
+                ->exists();
+
+            if ($conflict) {
+                $emp = Employee::find($employeeId);
+                $empName = $emp ? trim($emp->names.' '.$emp->last_names) : 'El trabajador seleccionado';
+                throw ValidationException::withMessages([
+                    'driver_employee_id' => ["Cruce de horario el {$dateLabel}: {$empName} ya tiene otra programación activa en ese turno u horario."],
+                ]);
+            }
+        }
+
+        $vehicleConflict = Schedule::query()
+            ->whereKeyNot($schedule->id)
+            ->whereDate('schedule_date', $schedule->schedule_date)
+            ->whereIn('status', Schedule::ACTIVE_STATUSES)
+            ->whereIn('shift_id', $overlappingShiftIds)
+            ->where('vehicle_id', $targetVehicleId)
+            ->exists();
+
+        if ($vehicleConflict) {
+            $veh = Vehicle::find($targetVehicleId);
+            $vehLabel = $veh ? trim($veh->code.' - '.$veh->name) : 'El vehículo seleccionado';
+            throw ValidationException::withMessages([
+                'vehicle_id' => ["Cruce de horario el {$dateLabel}: {$vehLabel} ya tiene otra programación activa en ese turno u horario."],
+            ]);
+        }
+
         $schedule->update([
-            'shift_id' => $validated['shift_id'],
-            'vehicle_id' => $validated['vehicle_id'],
-            'driver_employee_id' => $validated['driver_employee_id'],
+            'shift_id' => $targetShiftId,
+            'vehicle_id' => $targetVehicleId,
+            'driver_employee_id' => $driverId,
         ]);
         $schedule->helpers()->sync($helperIds);
 

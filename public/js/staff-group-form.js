@@ -151,7 +151,7 @@
 
         $hint.html(
             '<i class="bi bi-info-circle"></i> Capacidad: <strong>' + capacity + ' personas</strong> ' +
-            '(1 conductor + ' + maxHelpers + ' ayudante' + (maxHelpers === 1 ? '' : 's') + ')'
+            '(1 conductor + ' + maxHelpers + ' ayudante' + (maxHelpers === 1 ? '' : 's') + ' obligatorios)'
         );
 
         return maxHelpers;
@@ -175,7 +175,7 @@
                 var slotId = 'helper_slot_' + slotIndex;
                 var $slot = $(
                     '<div class="col-md-6 staff-group-helper-slot">' +
-                        '<label class="form-label fw-semibold">Ayudante ' + (slotIndex + 1) + '</label>' +
+                        '<label class="form-label fw-semibold">Ayudante ' + (slotIndex + 1) + ' *</label>' +
                         '<div class="staff-group-search-wrap">' +
                             '<input type="text" class="form-control staff-group-helper-search" autocomplete="off" placeholder="Buscar ayudante...">' +
                             '<div class="staff-group-search-results d-none"></div>' +
@@ -300,24 +300,56 @@
         form.on('submit.staffGroupForm', function (event) {
             if (!form.find('#driver_employee_id').val()) {
                 event.preventDefault();
+                event.stopPropagation();
                 Swal.fire({ icon: 'warning', title: 'Conductor requerido', text: 'Seleccione un conductor para el grupo.' });
                 return;
             }
 
             if (!selectedWeekdays(form).length) {
                 event.preventDefault();
+                event.stopPropagation();
                 Swal.fire({ icon: 'warning', title: 'Días requeridos', text: 'Seleccione al menos un día de trabajo.' });
                 return;
             }
 
-            var maxHelpers = updateVehicleCapacity(form);
-            var helperValues = form.find('input[name="helper_ids[]"]').map(function () {
+            var requiredHelpers = updateVehicleCapacity(form);
+            var rawHelpers = form.find('input[name="helper_ids[]"]').map(function () {
                 return parseInt($(this).val() || 0, 10);
             }).get().filter(function (id) { return id > 0; });
 
-            if (maxHelpers > 0 && helperValues.length === 0) {
+            var uniqueHelpers = [];
+            var hasDuplicate = false;
+            rawHelpers.forEach(function (id) {
+                if (uniqueHelpers.indexOf(id) !== -1) {
+                    hasDuplicate = true;
+                } else {
+                    uniqueHelpers.push(id);
+                }
+            });
+
+            var driverId = parseInt(form.find('#driver_employee_id').val() || 0, 10);
+            if (driverId && uniqueHelpers.indexOf(driverId) !== -1) {
                 event.preventDefault();
-                Swal.fire({ icon: 'warning', title: 'Ayudantes requeridos', text: 'Registre al menos un ayudante según la capacidad del vehículo.' });
+                event.stopPropagation();
+                Swal.fire({ icon: 'warning', title: 'Personal repetido', text: 'El conductor no puede repetirse como ayudante.' });
+                return;
+            }
+
+            if (hasDuplicate) {
+                event.preventDefault();
+                event.stopPropagation();
+                Swal.fire({ icon: 'warning', title: 'Personal repetido', text: 'No se puede asignar a la misma persona repetida dentro del grupo.' });
+                return;
+            }
+
+            if (uniqueHelpers.length < requiredHelpers) {
+                event.preventDefault();
+                event.stopPropagation();
+                var missing = requiredHelpers - uniqueHelpers.length;
+                var msg = missing === 1
+                    ? 'Falta asignar 1 ayudante para completar la capacidad del vehículo.'
+                    : 'Faltan asignar ' + missing + ' ayudantes para completar la capacidad del vehículo.';
+                Swal.fire({ icon: 'warning', title: 'Ayudantes requeridos', text: msg });
             }
         });
     };

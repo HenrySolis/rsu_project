@@ -80,14 +80,32 @@ class ScheduleBulkController extends Controller
      */
     private function validatedPayload(Request $request): array
     {
+        $rawGroups = $request->input('groups');
+        if (is_array($rawGroups)) {
+            $normalizedGroups = array_map(function ($row) {
+                if (! is_array($row)) {
+                    return $row;
+                }
+                $helpers = is_array($row['helper_ids'] ?? null) ? $row['helper_ids'] : [];
+                $row['helper_ids'] = array_values(array_filter(
+                    $helpers,
+                    static fn ($id) => $id !== null && $id !== ''
+                ));
+
+                return $row;
+            }, $rawGroups);
+
+            $request->merge(['groups' => $normalizedGroups]);
+        }
+
         $validated = $request->validate([
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'groups' => ['required', 'array', 'min:1'],
             'groups.*.staff_group_id' => ['required', 'integer', 'distinct', 'exists:staff_groups,id'],
-            'groups.*.driver_employee_id' => ['required', 'integer', 'exists:employees,id'],
+            'groups.*.driver_employee_id' => ['nullable', 'integer'],
             'groups.*.helper_ids' => ['nullable', 'array'],
-            'groups.*.helper_ids.*' => ['integer', 'distinct', 'exists:employees,id'],
+            'groups.*.helper_ids.*' => ['integer'],
         ], $this->messages(), $this->attributes());
 
         [$start, $end] = $this->range($validated);

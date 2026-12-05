@@ -116,8 +116,8 @@ class ContractController extends Controller
             'salary' => 'required|numeric|min:0',
         ]);
 
-        // Los toggle/checkbox de HTML envían 'on' si están marcados o no se envían si no lo están
-        $validated['is_active'] = $request->has('is_active');
+        // Form::hidden('is_active', 0) siempre envía el campo; boolean() respeta 0/1 y false/true
+        $validated['is_active'] = $request->boolean('is_active');
         
         // Limpiamos la fecha fin si es Permanente/Nombrado por consistencia de base de datos
         if ($validated['type'] !== 'Eventual') {
@@ -129,7 +129,19 @@ class ContractController extends Controller
 
     private function checkBusinessRules(array $validated, ?int $contractId = null): ?array
     {
-        // 1. Regla: Una persona no puede tener más de 1 contrato activo al mismo tiempo
+        // 1. Regla: Un contrato eventual con fecha de finalización ya vencida no puede estar activo
+        if (
+            $validated['type'] === 'Eventual'
+            && !empty($validated['end_date'])
+            && $validated['is_active']
+            && Carbon::parse($validated['end_date'])->startOfDay()->lt(Carbon::today())
+        ) {
+            return [
+                'is_active' => ['Un contrato eventual con fecha de finalización ya pasada no puede guardarse como activo. Desactiva el contrato si deseas registrarlo como histórico.']
+            ];
+        }
+
+        // 2. Regla: Una persona no puede tener más de 1 contrato activo al mismo tiempo
         if ($validated['is_active']) {
             $query = Contract::where('employee_id', $validated['employee_id'])
                 ->where('is_active', true);

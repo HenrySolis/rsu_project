@@ -106,15 +106,17 @@ class ScheduleModificationController extends Controller
             return response()->json(['message' => 'No se detectaron cambios en la programación.'], 422);
         }
 
-        // Solo se valida disponibilidad del personal que realmente cambia.
+        // Solo se valida disponibilidad de vacaciones/contrato del personal que realmente cambia.
         $addedHelperIds = array_values(array_diff($newHelperIds, $currentHelperIds));
         $checkEmployees = array_values(array_filter(array_merge($driverChanged ? [$driverId] : [], $addedHelperIds)));
+        $targetShiftId = (int) $validated['shift_id'];
 
         if ($checkEmployees !== []) {
             $result = $this->availability->validate([
                 'start_date' => $schedule->schedule_date->toDateString(),
                 'end_date' => $schedule->schedule_date->toDateString(),
                 'weekdays' => [$schedule->schedule_date->isoWeekday()],
+                'shift_id' => $targetShiftId,
                 'driver_employee_id' => $driverChanged ? $driverId : 0,
                 'helper_ids' => $addedHelperIds,
                 'exclude_schedule_ids' => [$schedule->id],
@@ -133,9 +135,32 @@ class ScheduleModificationController extends Controller
             }
         }
 
-        if (($shiftChanged || $vehicleChanged) && $this->vehicleIsBusy($schedule, (int) $validated['vehicle_id'], (int) $validated['shift_id'])) {
+        // Req. 05: Validar cruces de horario o doble asignación en la misma fecha y turno (o turnos superpuestos) para todo el personal resultante.
+        $overlappingShiftIds = Shift::overlappingIds($targetShiftId);
+        foreach (array_values(array_unique(array_merge([$driverId], $newHelperIds))) as $employeeId) {
+            $hasStaffConflict = Schedule::query()
+                ->whereKeyNot($schedule->id)
+                ->whereDate('schedule_date', $schedule->schedule_date)
+                ->whereIn('status', Schedule::ACTIVE_STATUSES)
+                ->whereIn('shift_id', $overlappingShiftIds)
+                ->where(function ($query) use ($employeeId) {
+                    $query->where('driver_employee_id', $employeeId)
+                        ->orWhereHas('helpers', fn ($helperQuery) => $helperQuery->where('employees.id', $employeeId));
+                })
+                ->exists();
+
+            if ($hasStaffConflict) {
+                $empName = $this->employeeName(Employee::find($employeeId));
+
+                return response()->json([
+                    'message' => "{$empName} ya tiene otra programación activa en ese turno o en un horario que se cruza el ".$schedule->schedule_date->format('d/m/Y').'.',
+                ], 422);
+            }
+        }
+
+        if (($shiftChanged || $vehicleChanged) && $this->vehicleIsBusy($schedule, (int) $validated['vehicle_id'], $targetShiftId)) {
             return response()->json([
-                'message' => 'El vehículo seleccionado ya está programado en ese turno para el '.$schedule->schedule_date->format('d/m/Y').'.',
+                'message' => 'El vehículo seleccionado ya está programado en ese turno o en un horario que se cruza el '.$schedule->schedule_date->format('d/m/Y').'.',
             ], 422);
         }
 
@@ -215,7 +240,7 @@ class ScheduleModificationController extends Controller
             ->whereDate('schedule_date', $schedule->schedule_date)
             ->whereIn('status', Schedule::ACTIVE_STATUSES)
             ->where('vehicle_id', $vehicleId)
-            ->where('shift_id', $shiftId)
+            ->whereIn('shift_id', Shift::overlappingIds($shiftId))
             ->exists();
     }
 

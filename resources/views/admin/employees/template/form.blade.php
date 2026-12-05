@@ -2,6 +2,9 @@
     $photoSrc = isset($employee) && ! empty($employee->photo) ? $employee->photo : asset('images/default-avatar.png');
     $photoName = isset($employee) && ! empty($employee->photo) ? 'Foto actual' : 'Sin archivo seleccionado';
     $hasPhoto = isset($employee) && ! empty($employee->photo);
+    $selectedTypeId = old('employee_type_id', isset($employee) ? $employee->employee_type_id : null);
+    $selectedTypeName = ($selectedTypeId && isset($employeeTypes[$selectedTypeId])) ? strtolower((string) $employeeTypes[$selectedTypeId]) : '';
+    $isConductor = str_contains($selectedTypeName, 'conductor');
 @endphp
 
 <div class="row g-3 employee-form align-items-stretch">
@@ -30,15 +33,15 @@
                 {!! Form::date('birth_date', null, ['class' => 'form-control', 'required']) !!}
             </div>
             
-            <!-- CONTENEDOR OCULTO PARA LA LICENCIA -->
-            <div class="col-md-6 mb-3" id="license_wrapper" style="display: none;">
+            <!-- CONTENEDOR PARA LA LICENCIA -->
+            <div class="col-md-6 mb-3" id="license_wrapper" style="{{ $isConductor ? '' : 'display: none;' }}">
                 {!! Form::label('license', 'Licencia *') !!}
                 {!! Form::text('license', null, ['class' => 'form-control', 'placeholder' => 'Ej: Q12345678', 'id' => 'license', 'maxlength' => '9', 'pattern' => '[A-Za-z]\d{8}', 'title' => 'Una letra seguida de 8 números']) !!}
             </div>
 
             <div class="col-md-6 mb-3">
                 {!! Form::label('phone', 'Teléfono') !!}
-                {!! Form::text('phone', null, ['class' => 'form-control', 'placeholder' => 'Número de contacto']) !!}
+                {!! Form::text('phone', null, ['class' => 'form-control', 'placeholder' => 'Número de contacto', 'maxlength' => '9']) !!}
             </div>
             <div class="col-md-6 mb-3">
                 {!! Form::label('email', 'Email *') !!}

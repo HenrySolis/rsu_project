@@ -6,9 +6,13 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h4 class="mb-0">Lista de Programaciones</h4>
         <div class="d-flex flex-wrap gap-2">
+            @can('dashboard.view')
             <a href="{{ route('admin.schedules.dashboard') }}" class="btn btn-success"><i class="bi bi-speedometer2"></i> Ir al Dashboard</a>
+            @endcan
+            @can('scheduling.create')
             <button type="button" class="btn btn-primary" id="btnNuevaProgramacion"><i class="bi bi-plus-lg"></i> Nueva Programación</button>
             <a href="{{ route('admin.schedules.bulk') }}" class="btn btn-danger"><i class="bi bi-calendar2-range"></i> Programación Masiva</a>
+            @endcan
         </div>
     </div>
 
@@ -189,12 +193,18 @@
                         if (row.status === 'Finalizado') {
                             return '<a class="btn btn-sm btn-primary" href="{{ url('admin/schedules') }}/' + data + '"><i class="bi bi-eye"></i> Ver Detalle</a>';
                         }
-                        return '<div class="d-flex flex-wrap gap-1">' +
-                            '<button type="button" class="btn btn-sm btn-warning btnEditSchedule" data-id="' + data + '" title="Modificar"><i class="bi bi-pencil-square"></i></button>' +
-                            '<button type="button" class="btn btn-sm btn-danger btnDeleteSchedule" data-id="' + data + '" title="Eliminar"><i class="bi bi-slash-circle"></i></button>' +
-                            '<button type="button" class="btn btn-sm btn-info btnHistorySchedule" data-id="' + data + '" title="Historial"><i class="bi bi-clock-history"></i></button>' +
-                            '<button type="button" class="btn btn-sm btn-primary btnFinalizeSchedule" data-id="' + data + '" title="Finalizar"><i class="bi bi-check2-all"></i></button>' +
-                            '</div>';
+                        var html = '';
+                        if (typeof rsuCan === 'function' && rsuCan('scheduling.edit')) {
+                            html += '<button type="button" class="btn btn-sm btn-warning btnEditSchedule" data-id="' + data + '" title="Modificar"><i class="bi bi-pencil-square"></i></button>';
+                        }
+                        if (typeof rsuCan === 'function' && rsuCan('scheduling.delete')) {
+                            html += '<button type="button" class="btn btn-sm btn-danger btnDeleteSchedule" data-id="' + data + '" title="Eliminar"><i class="bi bi-slash-circle"></i></button>';
+                        }
+                        html += '<button type="button" class="btn btn-sm btn-info btnHistorySchedule" data-id="' + data + '" title="Historial"><i class="bi bi-clock-history"></i></button>';
+                        if (typeof rsuCan === 'function' && rsuCan('scheduling.edit')) {
+                            html += '<button type="button" class="btn btn-sm btn-primary btnFinalizeSchedule" data-id="' + data + '" title="Finalizar"><i class="bi bi-check2-all"></i></button>';
+                        }
+                        return '<div class="d-flex flex-wrap gap-1">' + html + '</div>';
                     }
                 }
             ]
@@ -286,19 +296,40 @@
             });
         });
 
+        function formatHistoryAction(action) {
+            var map = {
+                created: { label: 'Creación', cls: 'bg-primary' },
+                bulk_created: { label: 'Creación masiva', cls: 'bg-primary' },
+                updated: { label: 'Edición', cls: 'bg-info text-dark' },
+                rescheduled: { label: 'Reprogramación', cls: 'bg-warning text-dark' },
+                bulk_changed: { label: 'Cambio masivo', cls: 'bg-warning text-dark' },
+                change_reverted: { label: 'Reversión de cambio', cls: 'bg-secondary' },
+                finalized: { label: 'Finalización', cls: 'bg-success' }
+            };
+            return map[action] || { label: action || 'Registro', cls: 'bg-light text-dark border' };
+        }
+
         $(document).on('click', '.btnHistorySchedule', function () {
             var id = $(this).data('id');
             $.get("{{ url('admin/schedules') }}/" + id + "/history").done(function (response) {
                 var rows = (response.data || []).map(function (log) {
-                    return '<li class="list-group-item d-flex justify-content-between">' +
-                        '<span>' + escapeHtml(log.description) + ' <small class="text-muted">(' + escapeHtml(log.action) + ')</small></span>' +
-                        '<span class="text-muted">' + escapeHtml(log.created_at) + ' — ' + escapeHtml(log.user) + '</span></li>';
+                    var badge = formatHistoryAction(log.action);
+                    return '<li class="list-group-item px-3 py-3">' +
+                        '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
+                            '<span class="badge ' + badge.cls + '">' + escapeHtml(badge.label) + '</span>' +
+                            '<small class="text-muted text-nowrap"><i class="bi bi-clock"></i> ' + escapeHtml(log.created_at) + ' · <i class="bi bi-person"></i> ' + escapeHtml(log.user) + '</small>' +
+                        '</div>' +
+                        '<div class="text-dark small lh-base text-start">' + escapeHtml(log.description) + '</div>' +
+                    '</li>';
                 }).join('');
                 Swal.fire({
                     title: 'Historial de cambios',
-                    html: '<ul class="list-group text-start">' + (rows || '<li class="list-group-item text-muted">Sin historial</li>') + '</ul>',
-                    width: 700
+                    html: '<div style="max-height: 420px; overflow-y: auto;"><ul class="list-group text-start">' + (rows || '<li class="list-group-item text-muted py-3">Sin historial</li>') + '</ul></div>',
+                    width: 760,
+                    confirmButtonText: 'Cerrar'
                 });
+            }).fail(function (error) {
+                Swal.fire({ icon: 'error', title: 'Error', text: scheduleErrorMessage(error) });
             });
         });
     </script>

@@ -5,9 +5,11 @@
 @section('content')
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h4 class="mb-0">Dashboard General</h4>
+        @can('scheduling.view')
         <a href="{{ route('admin.schedules.index') }}" class="btn btn-primary">
             <i class="bi bi-calendar2-week"></i> Ir al Módulo de Programación
         </a>
+        @endcan
     </div>
 
     <div class="row g-3 mb-3">
@@ -85,6 +87,7 @@
 .rsu-kpi-value { font-size: 2rem; font-weight: 700; line-height: 1; }
 .rsu-kpi-label { font-size: 0.95rem; opacity: 0.95; }
 .zone-card { border: 0; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+.zone-card .card-header::after { content: none; }
 .zone-card-header-complete { background: #198754; color: #fff; }
 .zone-card-header-incomplete { background: #dc3545; color: #fff; }
 .zone-staff-bar { display: flex; border-radius: 8px; overflow: hidden; }
@@ -104,15 +107,17 @@ function renderZoneCards(zones) {
         var headerClass = zone.is_complete ? 'zone-card-header-complete' : 'zone-card-header-incomplete';
         var statusLabel = zone.is_complete ? 'Completo' : 'Incompleto';
         html += '<div class="col-md-6 col-xl-4"><div class="card zone-card">' +
-            '<div class="card-header ' + headerClass + ' d-flex justify-content-between align-items-center">' +
-            '<strong>Zona ' + zone.zone_name + '</strong><span class="badge bg-light text-dark">' + statusLabel + '</span></div>' +
+            '<div class="card-header ' + headerClass + ' d-flex align-items-center gap-2">' +
+            '<strong>' + (zone.zone_name || 'Sin zona') + '</strong><span class="badge bg-light text-dark ms-auto ml-auto">' + statusLabel + '</span></div>' +
             '<div class="card-body"><table class="table table-sm mb-3"><tbody>' +
             '<tr><th>Turno</th><td>' + (zone.schedules[0]?.shift || '—') + '</td></tr>' +
             '<tr><th>Grupo</th><td>' + (zone.schedules[0]?.group || '—') + '</td></tr>' +
             '<tr><th>Vehículo</th><td>' + (zone.schedules[0]?.vehicle || '—') + '</td></tr></tbody></table>' +
             '<div class="zone-staff-bar mb-3"><div class="zone-staff-present"><i class="bi bi-person-check"></i> ' + zone.present + ' Presentes</div>' +
             '<div class="zone-staff-missing"><i class="bi bi-person-x"></i> ' + zone.missing + ' Faltantes</div></div>' +
-            '<button type="button" class="btn btn-primary w-100 btnZoneDetails" data-schedule-id="' + zone.primary_schedule_id + '"><i class="bi bi-eye"></i> Ver Detalles</button>' +
+            (typeof rsuCan === 'function' && rsuCan('scheduling.view')
+                ? '<button type="button" class="btn btn-primary w-100 btnZoneDetails" data-schedule-id="' + zone.primary_schedule_id + '"><i class="bi bi-eye"></i> Ver Detalles</button>'
+                : '') +
             '</div></div></div>';
     });
     $('#zoneCards').html(html);
@@ -128,6 +133,9 @@ function loadDashboard() {
         $('#kpiIncomplete').text(payload.stats.incomplete);
         $('#kpiMissing').text(payload.stats.missing_staff);
         renderZoneCards(payload.zones || []);
+    }).fail(function (error) {
+        var msg = window.rsuValidationMessage ? window.rsuValidationMessage(error.responseJSON) : 'No se pudo actualizar el dashboard.';
+        Swal.fire({ icon: 'error', title: 'Error', text: msg });
     });
 }
 
@@ -139,6 +147,9 @@ $(document).on('click', '.btnZoneDetails', function () {
     $.get("{{ url('admin/schedules/dashboard') }}/" + id + "/editor", { _token: '{{ csrf_token() }}' }).done(function (html) {
         $('#editorModal .modal-body').html(html);
         $('#editorModal').modal('show');
+    }).fail(function (error) {
+        var msg = window.rsuValidationMessage ? window.rsuValidationMessage(error.responseJSON) : 'No se pudieron cargar los detalles de la programación.';
+        Swal.fire({ icon: 'error', title: 'Error', text: msg });
     });
 });
 

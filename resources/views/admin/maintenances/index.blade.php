@@ -18,9 +18,11 @@
 @section('content')
 <div class="card shadow-sm">
     <div class="card-header bg-white">
+        @can('maintenances.create')
         <button type="button" class="btn btn-success font-weight-bold" id="btnNewMaintenance">
             <i class="fas fa-plus mr-1"></i> Nuevo mantenimiento
         </button>
+        @endcan
     </div>
     <div class="card-body table-responsive p-0">
         <table class="table table-hover table-bordered mb-0" id="maintenancesTable">
@@ -46,6 +48,7 @@
                             <a href="{{ route('admin.maintenances.schedules.index', $m->id) }}" class="btn btn-primary btn-sm">
                                 <i class="bi bi-calendar3 mr-1"></i> Ver horarios
                             </a>
+                            @can('maintenances.edit')
                             <button type="button" class="btn btn-info btn-sm btn-edit"
                                 data-id="{{ $m->id }}"
                                 data-name="{{ $m->name }}"
@@ -53,9 +56,12 @@
                                 data-end="{{ $m->end_date->format('Y-m-d') }}">
                                 <i class="bi bi-pencil-fill text-white"></i>
                             </button>
+                            @endcan
+                            @can('maintenances.delete')
                             <button type="button" class="btn btn-danger btn-sm btn-delete" data-id="{{ $m->id }}" data-name="{{ $m->name }}">
                                 <i class="bi bi-trash-fill"></i>
                             </button>
+                            @endcan
                         </td>
                     </tr>
                 @empty
@@ -133,7 +139,7 @@ $(function () {
                             <td class="align-middle">${m.start_date_fmt}</td>
                             <td class="align-middle">${m.end_date_fmt}</td>
                             <td class="align-middle text-center">
-                                <span class="badge bg-info text-dark px-2 py-1">{{ $m->schedules_count }} horarios</span>
+                                <span class="badge bg-info text-dark px-2 py-1">${m.schedules_count ?? 0} horarios</span>
                             </td>
                             <td class="align-middle text-center">
                                 <a href="${m.schedules_url}" class="btn btn-primary btn-sm">

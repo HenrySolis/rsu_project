@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\Schedule;
 use App\Models\ScheduleChangeLog;
+use App\Models\ScheduleChangeRecord;
 use App\Models\Shift;
 use App\Models\StaffGroup;
 use App\Models\Vehicle;
@@ -215,15 +216,65 @@ class ScheduleController extends Controller
 
     public function history(Schedule $schedule)
     {
-        $logs = $schedule->changeLogs()
+        $logModels = $schedule->changeLogs()
             ->with('user:id,name')
-            ->get()
-            ->map(fn (ScheduleChangeLog $log) => [
-                'action' => $log->action,
-                'description' => $log->description,
-                'user' => $log->user?->name ?? 'Sistema',
-                'created_at' => $log->created_at?->format('d/m/Y H:i'),
-            ]);
+            ->get();
+
+        $loggedRecordIds = $logModels
+            ->map(fn (ScheduleChangeLog $log) => (int) ($log->snapshot['change_record_id'] ?? 0))
+            ->filter(fn (int $id) => $id > 0)
+            ->values()
+            ->all();
+
+        $entries = $logModels->map(fn (ScheduleChangeLog $log) => [
+            'action' => $log->action,
+            'description' => $log->description,
+            'user' => $log->user?->name ?? 'Sistema',
+            'created_at' => $log->created_at?->format('d/m/Y H:i'),
+            '_ts' => $log->created_at?->timestamp ?? 0,
+            '_id' => $log->id,
+        ]);
+
+        if ($schedule->schedule_date) {
+            $legacyRecords = ScheduleChangeRecord::query()
+                ->with('user:id,name')
+                ->whereDate('applied_start_date', '<=', $schedule->schedule_date)
+                ->whereDate('applied_end_date', '>=', $schedule->schedule_date)
+                ->when($loggedRecordIds !== [], fn ($q) => $q->whereNotIn('id', $loggedRecordIds))
+                ->get()
+                ->filter(fn (ScheduleChangeRecord $record) => in_array(
+                    (int) $schedule->id,
+                    array_map('intval', $record->affected_schedule_ids ?? []),
+                    true
+                ))
+                ->map(function (ScheduleChangeRecord $record) {
+                    $desc = "Cambio de {$record->change_type}: ".($record->before_summary ?? '—').' → '.($record->after_summary ?? '—');
+                    if ($record->full_description) {
+                        $desc .= " ({$record->full_description})";
+                    }
+
+                    return [
+                        'action' => 'bulk_changed',
+                        'description' => $desc.'.',
+                        'user' => $record->user?->name ?? 'Sistema',
+                        'created_at' => $record->created_at?->format('d/m/Y H:i'),
+                        '_ts' => $record->created_at?->timestamp ?? 0,
+                        '_id' => $record->id,
+                    ];
+                });
+
+            $entries = $entries->concat($legacyRecords);
+        }
+
+        $logs = $entries
+            ->sortByDesc(fn (array $item) => sprintf('%012d-%010d', $item['_ts'], $item['_id']))
+            ->map(fn (array $item) => [
+                'action' => $item['action'],
+                'description' => $item['description'],
+                'user' => $item['user'],
+                'created_at' => $item['created_at'],
+            ])
+            ->values();
 
         return response()->json(['data' => $logs]);
     }

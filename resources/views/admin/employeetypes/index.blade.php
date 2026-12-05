@@ -9,12 +9,14 @@
                 <h4>Tipos de Personal</h4>
             </div>
             <div class="w-50 d-flex justify-content-end">
+                @can('employeetypes.create')
                 <button type="button" class="btn btn-success" id="btnNuevo">
                     <i class="bi bi-cloud-plus"></i> Nuevo Tipo
                 </button>
+                @endcan
             </div>
         </div>
-        <div class="card-body">
+        <div class="card-body table-responsive">
             <table class="table table-striped" id="DataTable">
                 <thead>
                     <tr>
@@ -94,7 +96,9 @@
                     data: 'id',
                     orderable: false,
                     searchable: false,
+                    visible: typeof rsuCan === 'function' && rsuCan('employeetypes.edit'),
                     render: function(data) {
+                        if (typeof rsuCan !== 'function' || !rsuCan('employeetypes.edit')) return '';
                         return '<button type="button" class="btn btn-sm btn-primary btnEditar" data-id="' +
                             data + '"><i class="bi bi-pencil-square"></i></button>';
                     }
@@ -103,7 +107,9 @@
                     data: 'id',
                     orderable: false,
                     searchable: false,
+                    visible: typeof rsuCan === 'function' && rsuCan('employeetypes.delete'),
                     render: function(data) {
+                        if (typeof rsuCan !== 'function' || !rsuCan('employeetypes.delete')) return '';
                         return '<button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="' +
                             data + '"><i class="bi bi-trash3-fill"></i></button>';
                     }
