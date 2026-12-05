@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\RsuAuthorization;
 use Illuminate\Http\Request;
+use Spatie\Permission\Models\Permission;
 
 class UserPermissionController extends Controller
 {
@@ -53,7 +54,12 @@ class UserPermissionController extends Controller
             }
         }
 
-        $user->syncPermissions($selected);
+        $permissionModels = collect($selected)->map(fn (string $name) => Permission::query()->firstOrCreate([
+            'name' => $name,
+            'guard_name' => 'web',
+        ]))->all();
+
+        $user->syncPermissions($permissionModels);
         RsuAuthorization::forgetUserCache($user);
 
         return response()->json([
