@@ -3,11 +3,10 @@
 namespace App\Http\Controllers\admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Brand;
-use App\Models\BrandModel;
-use App\Models\Color;
+use App\Models\Employee;
+use App\Models\Schedule;
 use App\Models\Vehicle;
-use App\Models\VehicleType;
+use App\Models\Zone;
 
 class AdminController extends Controller
 {
@@ -27,89 +26,91 @@ class AdminController extends Controller
 
         return view('admin.index', [
             'greeting' => $greeting,
-            'greetingTyping' => [
-                ['text' => $greeting.',', 'order' => 0],
-                ['text' => $userName, 'order' => 1, 'emphasis' => true],
-            ],
             'today' => strtoupper($now->locale('es')->isoFormat('dddd D [de] MMMM')),
             'userName' => $userName,
-            'heroBg' => $this->publicImage('Fondo Bienvendia.png'),
-            'vehicleTotal' => Vehicle::count(),
-            'stats' => [
-                [
-                    'icon' => 'bi-tags',
-                    'tone' => 'blue',
-                    'value' => Brand::count(),
-                    'title' => 'Marcas',
-                    'desc' => 'Fabricantes registrados',
-                    'href' => url('admin/brands'),
-                ],
-                [
-                    'icon' => 'bi-box-seam',
-                    'tone' => 'violet',
-                    'value' => BrandModel::count(),
-                    'title' => 'Modelos',
-                    'desc' => 'Líneas registradas',
-                    'href' => url('admin/brandmodels'),
-                ],
-                [
-                    'icon' => 'bi-truck-flatbed',
-                    'tone' => 'green',
-                    'value' => VehicleType::count(),
-                    'title' => 'Tipos',
-                    'desc' => 'Sedán, SUV, pickup y más',
-                    'href' => url('admin/vehicletypes'),
-                ],
-                [
-                    'icon' => 'bi-palette',
-                    'tone' => 'orange',
-                    'value' => Color::count(),
-                    'title' => 'Colores',
-                    'desc' => 'Colores disponibles',
-                    'href' => url('admin/colors'),
-                ],
-            ],
-            'quickLinks' => [
-                ['icon' => 'bi-tags', 'tone' => 'blue', 'title' => 'Marcas', 'desc' => 'Fabricantes y su imagen', 'href' => url('admin/brands')],
-                ['icon' => 'bi-box-seam', 'tone' => 'violet', 'title' => 'Modelos', 'desc' => 'La línea de cada marca', 'href' => url('admin/brandmodels')],
-                ['icon' => 'bi-truck-flatbed', 'tone' => 'green', 'title' => 'Tipos', 'desc' => 'Sedán, pickup, SUV y más', 'href' => url('admin/vehicletypes')],
-                ['icon' => 'bi-palette', 'tone' => 'orange', 'title' => 'Colores', 'desc' => 'Paleta del catálogo', 'href' => url('admin/colors')],
-            ],
-            'showcaseVehicles' => $this->showcaseVehicles(),
+            'heroBg' => asset('images/Fondo Bienvendia.png'),
+            'stats' => $this->dashboardStats($now->toDateString()),
+            'quickLinks' => $this->quickLinks(),
         ]);
     }
 
-    private function showcaseVehicles(): array
+    private function dashboardStats(string $date): array
     {
-        $items = [
-            ['file' => 'Toyota.jpg', 'brand' => 'Toyota', 'model' => 'RAV4', 'type' => 'SUV', 'year' => '2024', 'color' => 'Blanco', 'color_hex' => '#f8fafc'],
-            ['file' => 'Toyota 2.jpg', 'brand' => 'Toyota', 'model' => 'Corolla', 'type' => 'Sedán', 'year' => '2024', 'color' => 'Plata', 'color_hex' => '#cbd5e1'],
-            ['file' => 'Toyota 3.jpg', 'brand' => 'Toyota', 'model' => 'Yaris', 'type' => 'Hatchback', 'year' => '2023', 'color' => 'Naranja', 'color_hex' => '#ea580c'],
-            ['file' => 'Toyota 4.jpg', 'brand' => 'Toyota', 'model' => 'Corolla Cross', 'type' => 'SUV', 'year' => '2025', 'color' => 'Blanco', 'color_hex' => '#f8fafc'],
-            ['file' => 'nissan.jpg', 'brand' => 'Nissan', 'model' => 'Kicks', 'type' => 'SUV', 'year' => '2024', 'color' => 'Azul', 'color_hex' => '#2563eb'],
-            ['file' => 'nisan.jpg', 'brand' => 'Nissan', 'model' => 'Kicks', 'type' => 'SUV', 'year' => '2023', 'color' => 'Rojo', 'color_hex' => '#dc2626'],
-            ['file' => 'nisa 3.jpg', 'brand' => 'Nissan', 'model' => 'X-Trail', 'type' => 'SUV', 'year' => '2024', 'color' => 'Gris', 'color_hex' => '#64748b'],
-            ['file' => 'ct.jpg', 'brand' => 'Chevrolet', 'model' => 'Spark', 'type' => 'Hatchback', 'year' => '2023', 'color' => 'Celeste', 'color_hex' => '#06b6d4'],
-            ['file' => 'ct 2.jpg', 'brand' => 'Chevrolet', 'model' => 'Onix', 'type' => 'Sedán', 'year' => '2024', 'color' => 'Plata', 'color_hex' => '#94a3b8'],
-            ['file' => 'ct 3.jpg', 'brand' => 'Chevrolet', 'model' => 'Captiva', 'type' => 'SUV', 'year' => '2024', 'color' => 'Rojo', 'color_hex' => '#dc2626'],
-            ['file' => 'ct  4.jpg', 'brand' => 'Chevrolet', 'model' => 'Sail', 'type' => 'Hatchback', 'year' => '2024', 'color' => 'Amarillo', 'color_hex' => '#eab308'],
-        ];
+        $stats = [];
 
-        return array_map(fn (array $item) => [
-            'photo' => $this->publicImage($item['file']),
-            'brand' => $item['brand'],
-            'model' => $item['model'],
-            'name' => trim($item['brand'].' '.$item['model']),
-            'type' => $item['type'],
-            'year' => $item['year'],
-            'color' => $item['color'],
-            'color_hex' => $item['color_hex'],
-            'url' => url('admin/vehicles'),
-        ], $items);
+        if (rsu_can('scheduling.view')) {
+            $stats[] = [
+                'icon' => 'bi-calendar2-check',
+                'tone' => 'blue',
+                'value' => Schedule::whereDate('schedule_date', $date)->count(),
+                'title' => 'Programaciones de hoy',
+                'desc' => 'Rutas planificadas para la fecha',
+                'href' => route('admin.schedules.dashboard'),
+            ];
+        }
+
+        if (rsu_can('employees.view')) {
+            $stats[] = [
+                'icon' => 'bi-person-badge',
+                'tone' => 'violet',
+                'value' => Employee::where('status', 'Activo')->count(),
+                'title' => 'Personal activo',
+                'desc' => 'Integrantes disponibles en el sistema',
+                'href' => route('admin.employees.index'),
+            ];
+        }
+
+        if (rsu_can('vehicles.view')) {
+            $stats[] = [
+                'icon' => 'bi-truck',
+                'tone' => 'green',
+                'value' => Vehicle::count(),
+                'title' => 'Vehículos registrados',
+                'desc' => 'Unidades de la flota municipal',
+                'href' => route('admin.vehicles.index'),
+            ];
+        }
+
+        if (rsu_can('zones.view')) {
+            $stats[] = [
+                'icon' => 'bi-geo-alt',
+                'tone' => 'orange',
+                'value' => Zone::where('status', 'Activo')->count(),
+                'title' => 'Zonas activas',
+                'desc' => 'Sectores disponibles para programar',
+                'href' => route('admin.zones.index'),
+            ];
+        }
+
+        return $stats;
     }
 
-    private function publicImage(string $file): string
+    private function quickLinks(): array
     {
-        return asset('images/'.rawurlencode($file));
+        $links = [
+            ['permission' => 'scheduling.view', 'icon' => 'bi-calendar2-check', 'tone' => 'blue', 'title' => 'Programación diaria', 'desc' => 'Consultar rutas y estado del servicio', 'href' => route('admin.schedules.dashboard')],
+            ['permission' => 'scheduling.view', 'icon' => 'bi-calendar-week', 'tone' => 'blue', 'title' => 'Programaciones', 'desc' => 'Crear y administrar itinerarios', 'href' => route('admin.schedules.index')],
+            ['permission' => 'scheduling-changes.view', 'icon' => 'bi-arrow-left-right', 'tone' => 'violet', 'title' => 'Cambios de programación', 'desc' => 'Consultar cambios y sus motivos', 'href' => route('admin.schedule-changes.index')],
+            ['permission' => 'zones.view', 'icon' => 'bi-geo-alt', 'tone' => 'green', 'title' => 'Zonas de servicio', 'desc' => 'Sectores, ubicación y perímetros', 'href' => route('admin.zones.index')],
+            ['permission' => 'vehicles.view', 'icon' => 'bi-truck', 'tone' => 'green', 'title' => 'Flota de vehículos', 'desc' => 'Unidades e imágenes de la flota', 'href' => route('admin.vehicles.index')],
+            ['permission' => 'brands.view', 'icon' => 'bi-tags', 'tone' => 'blue', 'title' => 'Marcas', 'desc' => 'Fabricantes de los vehículos', 'href' => route('admin.brands.index')],
+            ['permission' => 'brandmodels.view', 'icon' => 'bi-box-seam', 'tone' => 'violet', 'title' => 'Modelos', 'desc' => 'Modelos registrados por marca', 'href' => route('admin.brandmodels.index')],
+            ['permission' => 'vehicletypes.view', 'icon' => 'bi-truck-flatbed', 'tone' => 'green', 'title' => 'Tipos de vehículo', 'desc' => 'Clasificación de unidades', 'href' => route('admin.vehicletypes.index')],
+            ['permission' => 'colors.view', 'icon' => 'bi-palette', 'tone' => 'orange', 'title' => 'Colores', 'desc' => 'Colores disponibles para la flota', 'href' => route('admin.colors.index')],
+            ['permission' => 'employees.view', 'icon' => 'bi-person-badge', 'tone' => 'violet', 'title' => 'Personal', 'desc' => 'Legajos y datos del equipo', 'href' => route('admin.employees.index')],
+            ['permission' => 'contracts.view', 'icon' => 'bi-file-earmark-text', 'tone' => 'blue', 'title' => 'Contratos', 'desc' => 'Vigencia y disponibilidad laboral', 'href' => route('admin.contracts.index')],
+            ['permission' => 'attendances.view', 'icon' => 'bi-person-check', 'tone' => 'green', 'title' => 'Asistencias', 'desc' => 'Registro y consulta de asistencia', 'href' => route('admin.attendances.index')],
+            ['permission' => 'vacations.view', 'icon' => 'bi-calendar2-heart', 'tone' => 'orange', 'title' => 'Vacaciones', 'desc' => 'Solicitudes y aprobaciones', 'href' => route('admin.vacations.index')],
+            ['permission' => 'employeetypes.view', 'icon' => 'bi-person-lines-fill', 'tone' => 'violet', 'title' => 'Tipos de personal', 'desc' => 'Roles y categorías laborales', 'href' => route('admin.employeetypes.index')],
+            ['permission' => 'shifts.view', 'icon' => 'bi-clock', 'tone' => 'blue', 'title' => 'Turnos', 'desc' => 'Horarios para las rutas', 'href' => route('admin.shifts.index')],
+            ['permission' => 'employeegroups.view', 'icon' => 'bi-people', 'tone' => 'green', 'title' => 'Grupos de personal', 'desc' => 'Cuadrillas para el servicio', 'href' => route('admin.staff-groups.index')],
+            ['permission' => 'holidays.view', 'icon' => 'bi-calendar2-x', 'tone' => 'orange', 'title' => 'Feriados', 'desc' => 'Fechas no laborables del calendario', 'href' => route('admin.holidays.index')],
+            ['permission' => 'users.view', 'icon' => 'bi-person-gear', 'tone' => 'violet', 'title' => 'Usuarios y permisos', 'desc' => 'Cuentas y accesos al sistema', 'href' => route('admin.users.index')],
+        ];
+
+        return array_values(array_filter(
+            $links,
+            fn (array $link) => rsu_can($link['permission'])
+        ));
     }
 }
