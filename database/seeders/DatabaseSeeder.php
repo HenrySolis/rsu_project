@@ -17,11 +17,16 @@ class DatabaseSeeder extends Seeder
     {
         // User::factory(10)->create();
 
-        if (! User::where('email', 'test@example.com')->exists()) {
+        $testUser = User::query()->where('email', 'test@example.com')->first();
+        if (! $testUser) {
             User::factory()->create([
                 'name' => 'Test User',
                 'email' => 'test@example.com',
+                'role' => 'ADMINISTRADOR',
+                'status' => true,
             ]);
+        } elseif (mb_strtoupper(trim((string) $testUser->role)) !== 'ADMINISTRADOR') {
+            $testUser->forceFill(['role' => 'ADMINISTRADOR'])->save();
         }
 
         $this->call([
