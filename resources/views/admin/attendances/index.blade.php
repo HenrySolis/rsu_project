@@ -35,12 +35,14 @@
                 <a href="{{ route('admin.attendances.kiosk') }}" target="_blank" class="btn btn-warning me-2 text-dark fw-bold">
                     <i class="bi bi-display"></i> Kiosco de Marcación
                 </a>
+                @can('attendances.create')
                 <button type="button" class="btn btn-info text-white" id="btnNuevo">
                     <i class="bi bi-clipboard2-check-fill"></i> Registro Manual
                 </button>
+                @endcan
             </div>
         </div>
-        <div class="card-body">
+        <div class="card-body table-responsive">
             <table class="table table-striped" id="DataTable">
                 <thead>
                     <tr>
@@ -75,14 +77,31 @@
 @stop
 
 @section('css')
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.1.0-rc.0/css/select2.min.css">
     <style>
         .attendance-form .form-control, .attendance-form .form-select {
             border-radius: 8px;
+        }
+
+        .attendance-form .select2-container .select2-selection--single {
+            height: 38px;
+            border-color: #ced4da;
+            border-radius: 8px;
+        }
+
+        .attendance-form .select2-container--default .select2-selection--single .select2-selection__rendered {
+            line-height: 36px;
+        }
+
+        .attendance-form .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 36px;
         }
     </style>
 @stop
 
 @section('js')
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.1.0-rc.0/js/select2.min.js"></script>
+    <script src="{{ asset('js/employee-select2.js') }}?v={{ filemtime(public_path('js/employee-select2.js')) }}"></script>
     <script>
         function escapeHtml(value) {
             return $('<div>').text(value ?? '').html();
@@ -136,7 +155,9 @@
                     data: 'id',
                     orderable: false,
                     searchable: false,
+                    visible: typeof rsuCan === 'function' && rsuCan('attendances.edit'),
                     render: function(data) {
+                        if (typeof rsuCan !== 'function' || !rsuCan('attendances.edit')) return '';
                         return '<button type="button" class="btn btn-sm btn-primary btnEditar" data-id="' + data + '"><i class="bi bi-pencil-square"></i></button>';
                     }
                 },
@@ -144,11 +165,102 @@
                     data: 'id',
                     orderable: false,
                     searchable: false,
+                    visible: typeof rsuCan === 'function' && rsuCan('attendances.delete'),
                     render: function(data) {
+                        if (typeof rsuCan !== 'function' || !rsuCan('attendances.delete')) return '';
                         return '<button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="' + data + '"><i class="bi bi-trash3-fill"></i></button>';
                     }
                 }
             ]
+        });
+
+        function parseTimeToMinutes(timeStr) {
+            if (!timeStr) {
+                return null;
+            }
+            var parts = String(timeStr).split(':');
+            if (parts.length < 2) {
+                return null;
+            }
+            var hours = parseInt(parts[0], 10);
+            var minutes = parseInt(parts[1], 10);
+            if (isNaN(hours) || isNaN(minutes)) {
+                return null;
+            }
+            return (hours * 60) + minutes;
+        }
+
+        function detectShiftFromTime(timeStr) {
+            var currentMinutes = parseTimeToMinutes(timeStr);
+            if (currentMinutes === null) {
+                return '';
+            }
+
+            var matchedValue = '';
+            $('#formModal #shift option').each(function() {
+                var $opt = $(this);
+                var val = $opt.val();
+                if (!val) {
+                    return;
+                }
+
+                var startStr = $opt.attr('data-start');
+                var endStr = $opt.attr('data-end');
+
+                if (!startStr || !endStr) {
+                    var match = ($opt.text() || val).match(/(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})/);
+                    if (!match) {
+                        return;
+                    }
+                    startStr = match[1];
+                    endStr = match[2];
+                }
+
+                var startMinutes = parseTimeToMinutes(startStr);
+                var endMinutes = parseTimeToMinutes(endStr);
+                if (startMinutes === null || endMinutes === null) {
+                    return;
+                }
+
+                var inRange = startMinutes < endMinutes
+                    ? (currentMinutes >= startMinutes && currentMinutes < endMinutes)
+                    : (currentMinutes >= startMinutes || currentMinutes < endMinutes);
+
+                if (inRange) {
+                    matchedValue = val;
+                    return false;
+                }
+            });
+
+            return matchedValue;
+        }
+
+        function syncManualAttendanceFields() {
+            var $form = $('#formModal .attendance-form');
+            if ($form.data('mode') !== 'create') {
+                return;
+            }
+
+            var matchedShift = detectShiftFromTime($form.find('#time').val());
+            if (matchedShift) {
+                $form.find('#shift').val(matchedShift);
+            }
+
+            var employeeId = $form.find('#employee_id').val();
+            var selectedDate = $form.find('#date').val();
+            var today = String($form.data('today') || '');
+            var nextTypes = $form.data('next-types') || {};
+
+            if (employeeId && selectedDate && selectedDate === today) {
+                var nextType = nextTypes[employeeId] || 'Entrada';
+                $form.find('#type_display').val(nextType + ' (Automático)');
+            } else {
+                $form.find('#type_display').val('Automático (Entrada/Salida)');
+            }
+        }
+
+        $(document).on('change', '#formModal .attendance-form[data-mode="create"] #employee_id, #formModal .attendance-form[data-mode="create"] #time, #formModal .attendance-form[data-mode="create"] #date', function() {
+            syncManualAttendanceFields();
         });
 
         $('#btnNuevo').on('click', function() {
@@ -158,7 +270,11 @@
                 success: function(response) {
                     $('#formModalLabel').text('Registro Manual de Asistencia');
                     $('#formModal .modal-body').html(response);
+                    syncManualAttendanceFields();
                     $('#formModal').modal('show');
+                    if (typeof window.initRsuEmployeeSelect === 'function') {
+                        window.initRsuEmployeeSelect($('#formModal'));
+                    }
                 },
                 error: function(err) {
                     Swal.fire({ title: 'Ocurrió un error', text: mensajeError(err), icon: 'error' });
@@ -175,11 +291,20 @@
                     $('#formModalLabel').text('Editar Asistencia');
                     $('#formModal .modal-body').html(response);
                     $('#formModal').modal('show');
+                    if (typeof window.initRsuEmployeeSelect === 'function') {
+                        window.initRsuEmployeeSelect($('#formModal'));
+                    }
                 },
                 error: function(err) {
                     Swal.fire({ title: 'Ocurrió un error', text: mensajeError(err), icon: 'error' });
                 }
             });
+        });
+
+        $('#formModal').on('hidden.bs.modal', function() {
+            if (typeof window.destroyRsuEmployeeSelect === 'function') {
+                window.destroyRsuEmployeeSelect($(this));
+            }
         });
 
         $(document).on('submit', '#formModal .frmAttendance', function(e) {

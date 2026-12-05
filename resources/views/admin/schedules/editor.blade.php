@@ -76,6 +76,8 @@
 </div>
 <div class="d-flex justify-content-end gap-2 mt-3">
     <button type="button" class="btn btn-danger" data-bs-dismiss="modal"><i class="bi bi-x-lg"></i> Cancelar</button>
+    @can('scheduling.edit')
     <button type="submit" class="btn btn-primary"><i class="bi bi-floppy-fill"></i> Guardar cambios</button>
+    @endcan
 </div>
 {!! Form::close() !!}

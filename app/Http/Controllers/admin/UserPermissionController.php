@@ -19,12 +19,14 @@ class UserPermissionController extends Controller
             'user' => $user,
             'modules' => config('rsu_permissions.modules', []),
             'assigned' => $assigned,
+            'isAdminUser' => RsuAuthorization::isAdminUser($user),
+            'criticalAdminPermissions' => RsuAuthorization::CRITICAL_ADMIN_PERMISSIONS,
         ]);
     }
 
     public function update(Request $request, int $id)
     {
-        $user = User::findOrFail($id);
+        $user = User::with('roles')->findOrFail($id);
 
         $request->validate([
             'permissions' => 'nullable|array',
@@ -37,8 +39,19 @@ class UserPermissionController extends Controller
 
         $selected = collect($request->input('permissions', []))
             ->filter(fn ($name) => in_array($name, $valid, true))
+            ->unique()
             ->values()
             ->all();
+
+        if (RsuAuthorization::isAdminUser($user)) {
+            $missingCritical = array_values(array_diff(RsuAuthorization::CRITICAL_ADMIN_PERMISSIONS, $selected));
+            if ($missingCritical !== []) {
+                return response()->json([
+                    'message' => 'No se pueden revocar los permisos críticos de gestión de usuarios y roles/permisos para el rol Administrador.',
+                    'missing_critical_permissions' => $missingCritical,
+                ], 422);
+            }
+        }
 
         $user->syncPermissions($selected);
         RsuAuthorization::forgetUserCache($user);

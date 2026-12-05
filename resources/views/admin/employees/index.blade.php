@@ -9,12 +9,14 @@
                 <h4>Personal</h4>
             </div>
             <div class="w-50 d-flex justify-content-end">
+                @can('employees.create')
                 <button type="button" class="btn btn-info text-white" id="btnNuevo">
                     <i class="bi bi-person-plus-fill"></i> Nuevo Personal
                 </button>
+                @endcan
             </div>
         </div>
-        <div class="card-body">
+        <div class="card-body table-responsive">
             <table class="table table-striped" id="DataTable">
                 <thead>
                     <tr>
@@ -158,7 +160,9 @@
                     data: 'status',
                     orderable: false,
                     searchable: false,
+                    visible: typeof rsuCan === 'function' && rsuCan('employees.edit'),
                     render: function(data, type, row) {
+                        if (typeof rsuCan !== 'function' || !rsuCan('employees.edit')) return '';
                         if (data === 'Activo') {
                             return '<button type="button" class="btn btn-sm btn-warning btnBaja" data-id="' + row.id + '" title="Dar de baja"><i class="bi bi-person-down"></i></button>';
                         } else {
@@ -171,7 +175,9 @@
                     data: 'id',
                     orderable: false,
                     searchable: false,
+                    visible: typeof rsuCan === 'function' && rsuCan('employees.edit'),
                     render: function(data) {
+                        if (typeof rsuCan !== 'function' || !rsuCan('employees.edit')) return '';
                         return '<button type="button" class="btn btn-sm btn-primary btnEditar" data-id="' + data + '"><i class="bi bi-pencil-square"></i></button>';
                     }
                 },
@@ -179,7 +185,9 @@
                     data: 'id',
                     orderable: false,
                     searchable: false,
+                    visible: typeof rsuCan === 'function' && rsuCan('employees.delete'),
                     render: function(data) {
+                        if (typeof rsuCan !== 'function' || !rsuCan('employees.delete')) return '';
                         return '<button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="' + data + '"><i class="bi bi-trash3-fill"></i></button>';
                     }
                 }
@@ -193,6 +201,7 @@
                 success: function(response) {
                     $('#formModalLabel').text('Nuevo Personal');
                     $('#formModal .modal-body').html(response);
+                    toggleLicenseField(false);
                     $('#formModal').modal('show');
                 },
                 error: function(err) {
@@ -209,6 +218,7 @@
                 success: function(response) {
                     $('#formModalLabel').text('Editar Personal');
                     $('#formModal .modal-body').html(response);
+                    toggleLicenseField(false);
                     $('#formModal').modal('show');
                 },
                 error: function(err) {
@@ -268,17 +278,22 @@
         });
 
         // Lógica para mostrar la licencia
-        function toggleLicenseField() {
+        function toggleLicenseField(animate = true) {
+            var $wrapper = $('#license_wrapper');
             var selectedText = $('#employee_type_id option:selected').text().toLowerCase();
             if (selectedText.includes('conductor')) {
-                $('#license_wrapper').slideDown();
+                animate ? $wrapper.slideDown() : $wrapper.show();
             } else {
-                $('#license_wrapper').slideUp();
-                $('#license').val('');
+                animate ? $wrapper.slideUp() : $wrapper.hide();
+                if (animate) {
+                    $('#license').val('');
+                }
             }
         }
 
-        $(document).on('change', '#employee_type_id', toggleLicenseField);
+        $(document).on('change', '#employee_type_id', function() {
+            toggleLicenseField(true);
+        });
 
         $(document).on('click', '.btnEliminar', function() {
             var id = $(this).data('id');

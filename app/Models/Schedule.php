@@ -12,9 +12,22 @@ class Schedule extends Model
 {
     public const STATUS_PROGRAMADO = 'Programado';
 
+    public const STATUS_REPROGRAMADO = 'Reprogramado';
+
     public const STATUS_FINALIZADO = 'Finalizado';
 
     public const STATUS_CANCELADO = 'Cancelado';
+
+    public const OPERABLE_STATUSES = [
+        self::STATUS_PROGRAMADO,
+        self::STATUS_REPROGRAMADO,
+    ];
+
+    public const ACTIVE_STATUSES = [
+        self::STATUS_PROGRAMADO,
+        self::STATUS_REPROGRAMADO,
+        self::STATUS_FINALIZADO,
+    ];
 
     protected $fillable = [
         'batch_uuid',
@@ -66,7 +79,7 @@ class Schedule extends Model
 
     public function changeLogs(): HasMany
     {
-        return $this->hasMany(ScheduleChangeLog::class)->latest();
+        return $this->hasMany(ScheduleChangeLog::class)->latest('created_at')->latest('id');
     }
 
     public function attendances(): HasMany

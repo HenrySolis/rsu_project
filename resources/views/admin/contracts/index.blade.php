@@ -9,12 +9,14 @@
                 <h4>Contratos</h4>
             </div>
             <div class="w-50 d-flex justify-content-end">
+                @can('contracts.create')
                 <button type="button" class="btn btn-info text-white" id="btnNuevo">
                     <i class="bi bi-file-earmark-plus-fill"></i> Nuevo Contrato
                 </button>
+                @endcan
             </div>
         </div>
-        <div class="card-body">
+        <div class="card-body table-responsive">
             <table class="table table-striped" id="DataTable">
                 <thead>
                     <tr>
@@ -50,14 +52,31 @@
 @stop
 
 @section('css')
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.1.0-rc.0/css/select2.min.css">
     <style>
         .contract-form .form-control, .contract-form .form-select {
             border-radius: 8px;
+        }
+
+        .contract-form .select2-container .select2-selection--single {
+            height: 38px;
+            border-color: #ced4da;
+            border-radius: 8px;
+        }
+
+        .contract-form .select2-container--default .select2-selection--single .select2-selection__rendered {
+            line-height: 36px;
+        }
+
+        .contract-form .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 36px;
         }
     </style>
 @stop
 
 @section('js')
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.1.0-rc.0/js/select2.min.js"></script>
+    <script src="{{ asset('js/employee-select2.js') }}?v={{ filemtime(public_path('js/employee-select2.js')) }}"></script>
     <script>
         function escapeHtml(value) {
             return $('<div>').text(value ?? '').html();
@@ -106,7 +125,9 @@
                     data: 'id',
                     orderable: false,
                     searchable: false,
+                    visible: typeof rsuCan === 'function' && rsuCan('contracts.edit'),
                     render: function(data) {
+                        if (typeof rsuCan !== 'function' || !rsuCan('contracts.edit')) return '';
                         return '<button type="button" class="btn btn-sm btn-primary btnEditar" data-id="' + data + '"><i class="bi bi-pencil-square"></i></button>';
                     }
                 },
@@ -114,12 +135,55 @@
                     data: 'id',
                     orderable: false,
                     searchable: false,
+                    visible: typeof rsuCan === 'function' && rsuCan('contracts.delete'),
                     render: function(data) {
+                        if (typeof rsuCan !== 'function' || !rsuCan('contracts.delete')) return '';
                         return '<button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="' + data + '"><i class="bi bi-trash3-fill"></i></button>';
                     }
                 }
             ]
         });
+
+        function syncEndDateMin(clearIfBefore = false) {
+            var startDate = $('#start_date').val();
+            var $endDate = $('#end_date');
+
+            if (startDate) {
+                $endDate.attr('min', startDate);
+                if (clearIfBefore && $endDate.val() && $endDate.val() < startDate) {
+                    $endDate.val('');
+                }
+            } else {
+                $endDate.removeAttr('min');
+            }
+        }
+
+        function getContractToday() {
+            var serverToday = $('#formModal .contract-form').data('today');
+            if (serverToday) {
+                return String(serverToday);
+            }
+            var now = new Date();
+            var year = now.getFullYear();
+            var month = String(now.getMonth() + 1).padStart(2, '0');
+            var day = String(now.getDate()).padStart(2, '0');
+            return year + '-' + month + '-' + day;
+        }
+
+        function isExpiredActiveEventual() {
+            var type = $('#contract_type').val();
+            var endDate = $('#end_date').val();
+            var isActive = $('#is_active').is(':checked');
+
+            return type === 'Eventual' && Boolean(endDate) && isActive && endDate < getContractToday();
+        }
+
+        function syncExpiredActiveWarning() {
+            var $warning = $('#expired_active_warning');
+            if ($warning.length) {
+                $warning.toggleClass('d-none', !isExpiredActiveEventual());
+            }
+        }
 
         // Lógica para mostrar/ocultar fecha de finalización
         function toggleEndDateField() {
@@ -127,13 +191,20 @@
             if (type === 'Eventual') {
                 $('#end_date_wrapper').slideDown();
                 $('#end_date').prop('required', true);
+                syncEndDateMin(false);
             } else {
                 $('#end_date_wrapper').slideUp();
                 $('#end_date').prop('required', false).val('');
             }
+            syncExpiredActiveWarning();
         }
 
         $(document).on('change', '#contract_type', toggleEndDateField);
+        $(document).on('change', '#start_date', function() {
+            syncEndDateMin(true);
+            syncExpiredActiveWarning();
+        });
+        $(document).on('change', '#end_date, #is_active', syncExpiredActiveWarning);
 
         $('#btnNuevo').on('click', function() {
             $.ajax({
@@ -143,7 +214,12 @@
                     $('#formModalLabel').text('Nuevo Contrato');
                     $('#formModal .modal-body').html(response);
                     toggleEndDateField(); // Ejecutar al cargar
+                    syncEndDateMin(false);
+                    syncExpiredActiveWarning();
                     $('#formModal').modal('show');
+                    if (typeof window.initRsuEmployeeSelect === 'function') {
+                        window.initRsuEmployeeSelect($('#formModal'));
+                    }
                 },
                 error: function(err) {
                     Swal.fire({ title: 'Ocurrió un error', text: mensajeError(err), icon: 'error' });
@@ -160,7 +236,12 @@
                     $('#formModalLabel').text('Editar Contrato');
                     $('#formModal .modal-body').html(response);
                     toggleEndDateField(); // Ejecutar al cargar
+                    syncEndDateMin(false);
+                    syncExpiredActiveWarning();
                     $('#formModal').modal('show');
+                    if (typeof window.initRsuEmployeeSelect === 'function') {
+                        window.initRsuEmployeeSelect($('#formModal'));
+                    }
                 },
                 error: function(err) {
                     Swal.fire({ title: 'Ocurrió un error', text: mensajeError(err), icon: 'error' });
@@ -168,8 +249,23 @@
             });
         });
 
+        $('#formModal').on('hidden.bs.modal', function() {
+            if (typeof window.destroyRsuEmployeeSelect === 'function') {
+                window.destroyRsuEmployeeSelect($(this));
+            }
+        });
+
         $(document).on('submit', '#formModal .frmContract', function(e) {
             e.preventDefault();
+            if (isExpiredActiveEventual()) {
+                syncExpiredActiveWarning();
+                Swal.fire({
+                    title: 'Validación',
+                    text: 'Un contrato eventual con fecha de finalización ya pasada no puede guardarse como activo. Desactiva el contrato si deseas registrarlo como histórico.',
+                    icon: 'warning'
+                });
+                return;
+            }
             var form = this;
             var $button = $(form).find('[type="submit"]');
             var formData = new FormData(form);

@@ -14,6 +14,8 @@ use App\Http\Controllers\admin\ChangeReasonController;
 use App\Http\Controllers\admin\ScheduleChangeController;
 use App\Http\Controllers\admin\ScheduleController;
 use App\Http\Controllers\admin\ScheduleDashboardController;
+use App\Http\Controllers\admin\ScheduleBulkController;
+use App\Http\Controllers\admin\ScheduleModificationController;
 use App\Http\Controllers\admin\StaffGroupController;
 use App\Http\Controllers\admin\UbigeoController;
 use App\Http\Controllers\admin\VacationRequestController;
@@ -67,7 +69,12 @@ Route::middleware([
     Route::get('schedules/dashboard', [ScheduleDashboardController::class, 'index'])->name('admin.schedules.dashboard');
     Route::get('schedules/dashboard/{schedule}/editor', [ScheduleDashboardController::class, 'editor'])->name('admin.schedules.dashboard.editor');
     Route::put('schedules/dashboard/{schedule}/editor', [ScheduleDashboardController::class, 'updateEditor'])->name('admin.schedules.dashboard.editor.update');
-    Route::get('schedules/bulk', [ScheduleController::class, 'bulkPlaceholder'])->name('admin.schedules.bulk');
+    Route::get('schedules/bulk', [ScheduleBulkController::class, 'index'])->name('admin.schedules.bulk');
+    Route::get('schedules/bulk/groups', [ScheduleBulkController::class, 'groups'])->name('admin.schedules.bulk.groups');
+    Route::post('schedules/bulk/validate', [ScheduleBulkController::class, 'validateBulk'])->name('admin.schedules.bulk.validate');
+    Route::post('schedules/bulk', [ScheduleBulkController::class, 'store'])->name('admin.schedules.bulk.store');
+    Route::get('schedules/{schedule}/modify', [ScheduleModificationController::class, 'edit'])->name('admin.schedules.modify');
+    Route::put('schedules/{schedule}/modify', [ScheduleModificationController::class, 'update'])->name('admin.schedules.modify.update');
     Route::get('schedules/staff-groups/search', [ScheduleController::class, 'searchStaffGroups'])->name('admin.schedules.staff-groups.search');
     Route::get('schedules/staff-groups/{staff_group}/template', [ScheduleController::class, 'staffGroupTemplate'])->name('admin.schedules.staff-groups.template');
     Route::post('schedules/validate-availability', [ScheduleController::class, 'validateAvailability'])->name('admin.schedules.validate-availability');
@@ -80,7 +87,7 @@ Route::middleware([
     Route::resource('schedule-changes', ScheduleChangeController::class)->names('admin.schedule-changes')->only(['index', 'store', 'show', 'destroy']);
     Route::get('staff-groups/employees/search', [StaffGroupController::class, 'searchEmployees'])->name('admin.staff-groups.employees.search');
     Route::patch('staff-groups/{staff_group}/status', [StaffGroupController::class, 'toggleStatus'])->name('admin.staff-groups.toggle-status');
-    Route::resource('staff-groups', StaffGroupController::class)->names('admin.staff-groups')->except(['show']);
+    Route::resource('staff-groups', StaffGroupController::class)->names('admin.staff-groups');
     Route::post('holidays/load-peru', [HolidayController::class, 'loadPeru'])->name('admin.holidays.load-peru');
     Route::patch('holidays/{holiday}/status', [HolidayController::class, 'toggleStatus'])->name('admin.holidays.toggle-status');
     Route::resource('holidays', HolidayController::class)->names('admin.holidays')->except(['show']);
@@ -97,4 +104,20 @@ Route::middleware([
     Route::delete('users/{id}', [UserController::class, 'destroy'])->name('admin.users.destroy');
     Route::get('users/{id}/permissions', [UserPermissionController::class, 'edit'])->name('admin.users.permissions.edit');
     Route::post('users/{id}/permissions', [UserPermissionController::class, 'update'])->name('admin.users.permissions.update');
+
+    // Nivel 1: Mantenimientos programados
+    Route::get('maintenances', [\App\Http\Controllers\admin\MaintenanceController::class, 'index'])->name('admin.maintenances.index');
+    Route::post('maintenances', [\App\Http\Controllers\admin\MaintenanceController::class, 'store'])->name('admin.maintenances.store');
+    Route::put('maintenances/{maintenance}', [\App\Http\Controllers\admin\MaintenanceController::class, 'update'])->name('admin.maintenances.update');
+    Route::delete('maintenances/{maintenance}', [\App\Http\Controllers\admin\MaintenanceController::class, 'destroy'])->name('admin.maintenances.destroy');
+
+    // Nivel 2: Horarios por mantenimiento
+    Route::get('maintenances/{maintenance}/schedules', [\App\Http\Controllers\admin\MaintenanceScheduleController::class, 'index'])->name('admin.maintenances.schedules.index');
+    Route::post('maintenances/{maintenance}/schedules', [\App\Http\Controllers\admin\MaintenanceScheduleController::class, 'store'])->name('admin.maintenances.schedules.store');
+    Route::put('maintenances/{maintenance}/schedules/{schedule}', [\App\Http\Controllers\admin\MaintenanceScheduleController::class, 'update'])->name('admin.maintenances.schedules.update');
+    Route::delete('maintenances/{maintenance}/schedules/{schedule}', [\App\Http\Controllers\admin\MaintenanceScheduleController::class, 'destroy'])->name('admin.maintenances.schedules.destroy');
+
+    // Nivel 3: Días generados por horario
+    Route::get('maintenance-schedules/{schedule}/days', [\App\Http\Controllers\admin\MaintenanceScheduleDayController::class, 'index'])->name('admin.maintenance-schedules.days.index');
+    Route::post('maintenance-schedule-days/{day}', [\App\Http\Controllers\admin\MaintenanceScheduleDayController::class, 'update'])->name('admin.maintenance-schedule-days.update');
 });

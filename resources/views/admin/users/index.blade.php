@@ -15,7 +15,7 @@
             </button>
             @endcan
         </div>
-        <div class="card-body">
+        <div class="card-body table-responsive">
             <table class="table table-striped table-hover w-100" id="tablaUsuarios">
                 <thead>
                     <tr>
@@ -261,8 +261,10 @@
                     Swal.fire('¡Éxito!', res.message, 'success');
                 },
                 error: function(err) {
-                    let msgs = err.responseJSON && err.responseJSON.errors ? Object.values(err.responseJSON.errors).flat().join('<br>') : 'Ocurrió un error.';
-                    Swal.fire('Error', msgs, 'error');
+                    let msgs = err.responseJSON && err.responseJSON.errors
+                        ? Object.values(err.responseJSON.errors).flat().join('<br>')
+                        : (err.responseJSON && err.responseJSON.message ? err.responseJSON.message : 'Ocurrió un error.');
+                    Swal.fire({ title: 'Error', html: msgs, icon: 'error' });
                 },
                 complete: function() { btn.prop('disabled', false).text('Guardar'); }
             });
@@ -284,6 +286,10 @@
                         success: function(response) {
                             table.ajax.reload(null, false);
                             Swal.fire('Eliminado', response.message, 'success');
+                        },
+                        error: function(err) {
+                            let msg = err.responseJSON && err.responseJSON.message ? err.responseJSON.message : 'No se pudo eliminar el usuario.';
+                            Swal.fire('Error', msg, 'error');
                         }
                     });
                 }

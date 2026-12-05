@@ -50,6 +50,7 @@
     <div class="row g-3 mt-2">
         <div class="col-md-4">
             <h6 class="fw-bold mb-2">Conductor *</h6>
+            <label class="form-label" for="scheduleDriverSearch">Conductor 1 *</label>
             <div class="staff-group-search-wrap">
                 <input type="text" class="form-control" id="scheduleDriverSearch" autocomplete="off" placeholder="Buscar conductor...">
                 <div class="staff-group-search-results d-none" id="scheduleDriverResults"></div>

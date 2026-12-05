@@ -32,20 +32,31 @@ class VacationRequestController extends Controller
 
     public function create()
     {
-        $employees = $this->eligibleEmployees()
+        $employeeCollection = $this->eligibleEmployees()
             ->orderBy('last_names')
-            ->get()
-            ->mapWithKeys(fn (Employee $employee) => [
-                $employee->id => $employee->names.' '.$employee->last_names.' - '.$employee->dni,
-            ]);
+            ->get();
 
-        return view('admin.vacations.create', compact('employees'));
+        $employees = $employeeCollection->mapWithKeys(fn (Employee $employee) => [
+            $employee->id => $employee->names.' '.$employee->last_names.' - '.$employee->dni,
+        ]);
+
+        $pendingEmployeeIds = VacationRequest::query()
+            ->where('status', 'Pendiente')
+            ->distinct()
+            ->pluck('employee_id')
+            ->values()
+            ->all();
+
+        $approvedDaysMap = $this->approvedDaysMap($employeeCollection->pluck('id')->all());
+
+        return view('admin.vacations.create', compact('employees', 'pendingEmployeeIds', 'approvedDaysMap'));
     }
 
     public function store(Request $request)
     {
         $validated = $this->validateRequest($request);
         $this->validateBusinessRules($validated);
+        $this->validateDaysMatchRange($validated);
         $validated['year'] = Carbon::parse($validated['start_date'])->year;
         $validated['status'] = 'Pendiente';
 
@@ -61,17 +72,28 @@ class VacationRequestController extends Controller
     {
         abort_unless($vacation->status === 'Pendiente', 403, 'Solo se pueden editar solicitudes pendientes.');
 
-        $employees = $this->eligibleEmployees()
+        $employeeCollection = $this->eligibleEmployees()
             ->orWhere(function ($query) use ($vacation) {
                 $query->where('id', $vacation->employee_id);
             })
             ->orderBy('last_names')
-            ->get()
-            ->mapWithKeys(fn (Employee $employee) => [
-                $employee->id => $employee->names.' '.$employee->last_names.' - '.$employee->dni,
-            ]);
+            ->get();
 
-        return view('admin.vacations.edit', compact('vacation', 'employees'));
+        $employees = $employeeCollection->mapWithKeys(fn (Employee $employee) => [
+            $employee->id => $employee->names.' '.$employee->last_names.' - '.$employee->dni,
+        ]);
+
+        $pendingEmployeeIds = VacationRequest::query()
+            ->where('status', 'Pendiente')
+            ->whereKeyNot($vacation->id)
+            ->distinct()
+            ->pluck('employee_id')
+            ->values()
+            ->all();
+
+        $approvedDaysMap = $this->approvedDaysMap($employeeCollection->pluck('id')->all());
+
+        return view('admin.vacations.edit', compact('vacation', 'employees', 'pendingEmployeeIds', 'approvedDaysMap'));
     }
 
     public function update(Request $request, VacationRequest $vacation)
@@ -80,6 +102,7 @@ class VacationRequestController extends Controller
 
         $validated = $this->validateRequest($request);
         $this->validateBusinessRules($validated, $vacation->id);
+        $this->validateDaysMatchRange($validated);
         $validated['year'] = Carbon::parse($validated['start_date'])->year;
 
         $vacation->update($validated);
@@ -133,11 +156,13 @@ class VacationRequestController extends Controller
 
     private function validateRequest(Request $request): array
     {
+        $today = Carbon::today('America/Lima')->toDateString();
+
         $validated = $request->validate([
             'employee_id' => 'required|exists:employees,id',
             'days_requested' => 'required|integer|min:1|max:'.VacationRequest::ANNUAL_DAYS,
-            'start_date' => 'required|date',
-            'end_date' => 'required|date|after_or_equal:start_date',
+            'start_date' => ['required', 'date', 'after_or_equal:'.$today],
+            'end_date' => 'nullable|required_without:days_requested|date|after_or_equal:start_date',
             'notes' => 'nullable|string|max:2000',
         ], [
             'employee_id.required' => 'Seleccione al personal.',
@@ -146,11 +171,17 @@ class VacationRequestController extends Controller
             'days_requested.min' => 'Debe solicitar al menos un día.',
             'days_requested.max' => 'No puede solicitar más de '.VacationRequest::ANNUAL_DAYS.' días en el año.',
             'start_date.required' => 'Ingrese la fecha de inicio.',
-            'end_date.required' => 'Ingrese la fecha de fin.',
+            'start_date.after_or_equal' => 'La fecha de inicio no puede ser anterior a la fecha actual.',
+            'end_date.required_without' => 'Ingrese la fecha de fin.',
             'end_date.after_or_equal' => 'La fecha de fin debe ser igual o posterior a la fecha de inicio.',
         ]);
 
         $start = Carbon::parse($validated['start_date']);
+        if (empty($validated['end_date'])) {
+            // Cálculo inclusivo: fecha_fin = fecha_inicio + (días - 1)
+            $validated['end_date'] = $start->copy()->addDays(((int) $validated['days_requested']) - 1)->toDateString();
+        }
+
         $end = Carbon::parse($validated['end_date']);
         if ($start->year !== $end->year) {
             throw ValidationException::withMessages([
@@ -169,6 +200,53 @@ class VacationRequestController extends Controller
 
         $this->validateEligibility($employee, $start, $end);
         $this->validateNoOverlap($employee->id, $start, $end, $vacationId);
+        $this->validateNoPendingRequest($employee->id, $vacationId);
+        $this->validateAnnualLimit($employee->id, $start->year, (int) $validated['days_requested']);
+    }
+
+    private function validateDaysMatchRange(array $validated): void
+    {
+        $start = Carbon::parse($validated['start_date'])->startOfDay();
+        $end = Carbon::parse($validated['end_date'])->startOfDay();
+        $inclusiveDays = (int) round($start->diffInDays($end)) + 1;
+
+        if ($inclusiveDays !== (int) $validated['days_requested']) {
+            throw ValidationException::withMessages([
+                'days_requested' => ["Los días solicitados ({$validated['days_requested']}) deben coincidir con el rango inclusivo entre la fecha de inicio y fin ({$inclusiveDays} días)."],
+            ]);
+        }
+    }
+
+    private function validateNoPendingRequest(int $employeeId, ?int $vacationId = null): void
+    {
+        $query = VacationRequest::where('employee_id', $employeeId)
+            ->where('status', 'Pendiente');
+
+        if ($vacationId) {
+            $query->whereKeyNot($vacationId);
+        }
+
+        if ($query->exists()) {
+            throw ValidationException::withMessages([
+                'employee_id' => ['El personal seleccionado ya tiene una solicitud de vacaciones en estado Pendiente. Debe resolverse antes de registrar otra.'],
+            ]);
+        }
+    }
+
+    private function validateAnnualLimit(int $employeeId, int $year, int $daysRequested): void
+    {
+        $approvedDays = (int) VacationRequest::where('employee_id', $employeeId)
+            ->where('year', $year)
+            ->where('status', 'Aprobada')
+            ->sum('days_requested');
+
+        $availableDays = max(0, VacationRequest::ANNUAL_DAYS - $approvedDays);
+
+        if (($approvedDays + $daysRequested) > VacationRequest::ANNUAL_DAYS) {
+            throw ValidationException::withMessages([
+                'days_requested' => ["Tope anual excedido. Para {$year}, el empleado ya acumula {$approvedDays} días aprobados y solo dispone de {$availableDays} días de los ".VacationRequest::ANNUAL_DAYS.' permitidos.'],
+            ]);
+        }
     }
 
     private function validateEligibility(Employee $employee, Carbon $start, Carbon $end): void
@@ -215,6 +293,27 @@ class VacationRequestController extends Controller
             ->sum('days_requested');
 
         return max(0, VacationRequest::ANNUAL_DAYS - $approvedDays);
+    }
+
+    private function approvedDaysMap(array $employeeIds): array
+    {
+        if ($employeeIds === []) {
+            return [];
+        }
+
+        $rows = VacationRequest::query()
+            ->selectRaw('employee_id, year, SUM(days_requested) as total_days')
+            ->whereIn('employee_id', $employeeIds)
+            ->where('status', 'Aprobada')
+            ->groupBy('employee_id', 'year')
+            ->get();
+
+        $map = [];
+        foreach ($rows as $row) {
+            $map[(string) $row->employee_id][(string) $row->year] = (int) $row->total_days;
+        }
+
+        return $map;
     }
 
     private function eligibleEmployees()

@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Attendance;
 use App\Models\ChangeReason;
 use App\Models\Employee;
+use App\Models\Schedule;
 use App\Models\ScheduleChangeRecord;
 use App\Models\Shift;
 use App\Models\Vehicle;
@@ -49,8 +51,12 @@ class ScheduleChangeController extends Controller
         return view('admin.schedule-changes.index');
     }
 
-    public function create()
+    public function create(Request $request)
     {
+        if ($request->boolean('context')) {
+            return response()->json($this->buildChangeContext($request));
+        }
+
         return view('admin.schedule-changes.create', $this->formOptions());
     }
 
@@ -87,11 +93,13 @@ class ScheduleChangeController extends Controller
         return view('admin.schedule-changes.show', compact('scheduleChange'));
     }
 
-    public function destroy(ScheduleChangeRecord $scheduleChange)
+    public function destroy(ScheduleChangeRecord $scheduleChange, Request $request)
     {
-        $scheduleChange->delete();
+        $revertedCount = $this->bulkChangeService->revert($scheduleChange, $request->user());
 
-        return response()->json(['message' => 'Registro de cambio eliminado correctamente.']);
+        return response()->json([
+            'message' => 'Cambio revertido y registro eliminado correctamente ('.$revertedCount.' programación(es) restaurada(s)).',
+        ]);
     }
 
     private function formOptions(): array
@@ -100,14 +108,181 @@ class ScheduleChangeController extends Controller
             'reasons' => ChangeReason::orderBy('name')->get(['id', 'name']),
             'zones' => Zone::orderBy('name')->get(['id', 'name']),
             'shifts' => Shift::orderBy('name')->get(['id', 'name', 'start_time', 'end_time']),
-            'vehicles' => Vehicle::orderBy('code')->get(['id', 'code', 'name']),
-            'employees' => Employee::query()->where('status', 'Activo')->orderBy('last_names')->get(['id', 'names', 'last_names']),
+            'vehicles' => Vehicle::orderBy('code')->get(['id', 'code', 'name', 'occupant_capacity']),
+            'employees' => Employee::query()
+                ->with('employeeType:id,name')
+                ->where('status', 'Activo')
+                ->orderBy('last_names')
+                ->get(['id', 'dni', 'names', 'last_names', 'employee_type_id'])
+                ->map(fn (Employee $employee) => [
+                    'id' => $employee->id,
+                    'dni' => $employee->dni,
+                    'names' => $employee->names,
+                    'last_names' => $employee->last_names,
+                    'role' => $employee->employeeType?->name ?? 'Personal',
+                    'is_driver' => mb_strtolower($employee->employeeType?->name ?? '') === 'conductor',
+                ])
+                ->values(),
             'changeTypes' => [
                 ScheduleChangeRecord::TYPE_SHIFT => 'Cambio de Turno',
                 ScheduleChangeRecord::TYPE_DRIVER => 'Cambio de Conductor',
                 ScheduleChangeRecord::TYPE_OCCUPANT => 'Cambio de Ocupante',
                 ScheduleChangeRecord::TYPE_VEHICLE => 'Cambio de Vehículo',
             ],
+        ];
+    }
+
+    private function buildChangeContext(Request $request): array
+    {
+        $startDate = $request->input('start_date') ?: now()->startOfMonth()->toDateString();
+        $endDate = $request->input('end_date') ?: $startDate;
+        if ($endDate < $startDate) {
+            $endDate = $startDate;
+        }
+
+        $zoneIds = collect($request->input('zone_ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $shiftId = (int) $request->input('shift_id', 0);
+
+        $baseSchedules = Schedule::query()
+            ->with([
+                'shift:id,name,start_time,end_time',
+                'zone:id,name',
+                'vehicle:id,code,name,occupant_capacity',
+                'driver:id,dni,names,last_names,employee_type_id',
+                'driver.employeeType:id,name',
+                'helpers:id,dni,names,last_names,employee_type_id',
+                'helpers.employeeType:id,name',
+            ])
+            ->whereDate('schedule_date', '>=', $startDate)
+            ->whereDate('schedule_date', '<=', $endDate)
+            ->whereIn('status', Schedule::ACTIVE_STATUSES)
+            ->when($zoneIds !== [], fn ($q) => $q->whereIn('zone_id', $zoneIds))
+            ->get();
+
+        $originShifts = $baseSchedules
+            ->pluck('shift')
+            ->filter()
+            ->unique('id')
+            ->sortBy('name')
+            ->values()
+            ->map(fn (Shift $shift) => [
+                'id' => $shift->id,
+                'name' => $shift->name,
+                'start_time' => $shift->start_time,
+                'end_time' => $shift->end_time,
+            ])
+            ->all();
+
+        $effectiveShiftId = $shiftId > 0
+            ? $shiftId
+            : (count($originShifts) === 1 ? (int) $originShifts[0]['id'] : 0);
+
+        $schedules = $effectiveShiftId > 0
+            ? $baseSchedules->where('shift_id', $effectiveShiftId)->values()
+            : $baseSchedules;
+
+        $originDrivers = $schedules
+            ->pluck('driver')
+            ->filter()
+            ->unique('id')
+            ->sortBy('last_names')
+            ->values()
+            ->map(fn (Employee $emp) => [
+                'id' => $emp->id,
+                'dni' => $emp->dni,
+                'names' => $emp->names,
+                'last_names' => $emp->last_names,
+                'role' => $emp->employeeType?->name ?? 'Conductor',
+            ])
+            ->all();
+
+        $originOccupants = $schedules
+            ->flatMap(fn (Schedule $schedule) => $schedule->helpers)
+            ->filter()
+            ->unique('id')
+            ->sortBy('last_names')
+            ->values()
+            ->map(fn (Employee $emp) => [
+                'id' => $emp->id,
+                'dni' => $emp->dni,
+                'names' => $emp->names,
+                'last_names' => $emp->last_names,
+                'role' => $emp->employeeType?->name ?? 'Ayudante',
+            ])
+            ->all();
+
+        $originVehicles = $schedules
+            ->pluck('vehicle')
+            ->filter()
+            ->unique('id')
+            ->sortBy('code')
+            ->values()
+            ->map(fn (Vehicle $vehicle) => [
+                'id' => $vehicle->id,
+                'code' => $vehicle->code,
+                'name' => $vehicle->name,
+                'occupant_capacity' => (int) $vehicle->occupant_capacity,
+            ])
+            ->all();
+
+        $effectiveShift = $effectiveShiftId > 0 ? Shift::find($effectiveShiftId) : null;
+        $attendedEmployeeIds = Attendance::query()
+            ->whereDate('date', '>=', $startDate)
+            ->whereDate('date', '<=', $endDate)
+            ->where('status', 'Presente')
+            ->get(['employee_id', 'shift'])
+            ->filter(function (Attendance $attendance) use ($effectiveShift) {
+                if (! $effectiveShift) {
+                    return true;
+                }
+                if (empty($attendance->shift)) {
+                    return true;
+                }
+
+                $attShift = mb_strtolower(trim((string) $attendance->shift));
+                $shiftName = mb_strtolower(trim($effectiveShift->name));
+
+                return $attShift === $shiftName || str_starts_with($attShift, $shiftName.' (');
+            })
+            ->pluck('employee_id')
+            ->unique()
+            ->values()
+            ->all();
+
+        $attendedEmployees = $attendedEmployeeIds === []
+            ? []
+            : Employee::query()
+                ->with('employeeType:id,name')
+                ->where('status', 'Activo')
+                ->whereIn('id', $attendedEmployeeIds)
+                ->orderBy('last_names')
+                ->orderBy('names')
+                ->get(['id', 'dni', 'names', 'last_names', 'employee_type_id'])
+                ->map(fn (Employee $employee) => [
+                    'id' => $employee->id,
+                    'dni' => $employee->dni,
+                    'names' => $employee->names,
+                    'last_names' => $employee->last_names,
+                    'role' => $employee->employeeType?->name ?? 'Personal',
+                    'is_driver' => mb_strtolower($employee->employeeType?->name ?? '') === 'conductor',
+                ])
+                ->values()
+                ->all();
+
+        return [
+            'effective_shift_id' => $effectiveShiftId ?: null,
+            'matched_schedules_count' => $schedules->count(),
+            'origin_shifts' => $originShifts,
+            'origin_drivers' => $originDrivers,
+            'origin_occupants' => $originOccupants,
+            'origin_vehicles' => $originVehicles,
+            'attended_employees' => $attendedEmployees,
         ];
     }
 
@@ -148,21 +323,41 @@ class ScheduleChangeController extends Controller
         ]);
 
         $type = $validated['change_type'];
-        if ($type === ScheduleChangeRecord::TYPE_SHIFT && (empty($validated['replace_shift_id']) || empty($validated['new_shift_id']))) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'replace_shift_id' => ['Seleccione el turno a reemplazar y el nuevo turno.'],
-            ]);
+        if ($type === ScheduleChangeRecord::TYPE_SHIFT) {
+            if (empty($validated['replace_shift_id']) || empty($validated['new_shift_id'])) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'replace_shift_id' => ['Seleccione el turno a reemplazar y el nuevo turno.'],
+                ]);
+            }
+            if ((int) $validated['replace_shift_id'] === (int) $validated['new_shift_id']) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'new_shift_id' => ['El nuevo turno debe ser distinto al turno actual.'],
+                ]);
+            }
         }
-        if (in_array($type, [ScheduleChangeRecord::TYPE_DRIVER, ScheduleChangeRecord::TYPE_OCCUPANT], true)
-            && (empty($validated['replace_employee_id']) || empty($validated['new_employee_id']))) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'replace_employee_id' => ['Seleccione el personal a reemplazar y el nuevo personal.'],
-            ]);
+        if (in_array($type, [ScheduleChangeRecord::TYPE_DRIVER, ScheduleChangeRecord::TYPE_OCCUPANT], true)) {
+            if (empty($validated['replace_employee_id']) || empty($validated['new_employee_id'])) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'replace_employee_id' => ['Seleccione el personal a reemplazar y el nuevo personal.'],
+                ]);
+            }
+            if ((int) $validated['replace_employee_id'] === (int) $validated['new_employee_id']) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'new_employee_id' => ['El personal reemplazante debe ser distinto al actual.'],
+                ]);
+            }
         }
-        if ($type === ScheduleChangeRecord::TYPE_VEHICLE && (empty($validated['replace_vehicle_id']) || empty($validated['new_vehicle_id']))) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'replace_vehicle_id' => ['Seleccione el vehículo a reemplazar y el nuevo vehículo.'],
-            ]);
+        if ($type === ScheduleChangeRecord::TYPE_VEHICLE) {
+            if (empty($validated['replace_vehicle_id']) || empty($validated['new_vehicle_id'])) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'replace_vehicle_id' => ['Seleccione el vehículo a reemplazar y el nuevo vehículo.'],
+                ]);
+            }
+            if ((int) $validated['replace_vehicle_id'] === (int) $validated['new_vehicle_id']) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'new_vehicle_id' => ['El nuevo vehículo debe ser distinto al vehículo actual.'],
+                ]);
+            }
         }
 
         $validated['zone_ids'] = collect($validated['zone_ids'] ?? [])

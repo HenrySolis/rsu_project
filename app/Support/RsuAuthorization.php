@@ -7,8 +7,28 @@ use Illuminate\Support\Facades\Cache;
 
 class RsuAuthorization
 {
+    /** @var list<string> */
+    public const CRITICAL_ADMIN_PERMISSIONS = [
+        'users.view',
+        'users.create',
+        'users.edit',
+        'users.delete',
+        'users.manage',
+    ];
+
     /** @var null|array<string, true> */
     protected static ?array $permissionCatalog = null;
+
+    public static function isAdminUser(User $user): bool
+    {
+        $user->loadMissing('roles');
+
+        if ($user->roles->contains(fn ($role) => mb_strtolower((string) $role->name) === 'administrador')) {
+            return true;
+        }
+
+        return mb_strtolower((string) ($user->role ?? '')) === 'administrador';
+    }
 
     public static function isRsuPermission(string $permission): bool
     {

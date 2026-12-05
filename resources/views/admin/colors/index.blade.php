@@ -9,11 +9,13 @@
                 <h4 class="mb-0">Colores</h4>
                 <small class="text-muted">Paleta del catálogo RSU</small>
             </div>
+            @can('colors.create')
             <button type="button" class="btn btn-success" id="btnNuevoColor">
                 <i class="bi bi-palette-fill"></i> Nuevo color
             </button>
+            @endcan
         </div>
-        <div class="card-body">
+        <div class="card-body table-responsive">
             <table class="table table-striped w-100" id="DataTable">
                 <thead>
                     <tr>
@@ -214,7 +216,9 @@
                     data: 'id',
                     orderable: false,
                     searchable: false,
+                    visible: typeof rsuCan === 'function' && rsuCan('colors.edit'),
                     render: function(data) {
+                        if (typeof rsuCan !== 'function' || !rsuCan('colors.edit')) return '';
                         return '<button type="button" class="btn btn-sm btn-primary btnEditar" data-id="' + data +
                             '"><i class="bi bi-pencil-square"></i></button>';
                     }
@@ -223,7 +227,9 @@
                     data: 'id',
                     orderable: false,
                     searchable: false,
+                    visible: typeof rsuCan === 'function' && rsuCan('colors.delete'),
                     render: function(data) {
+                        if (typeof rsuCan !== 'function' || !rsuCan('colors.delete')) return '';
                         return '<button type="button" class="btn btn-sm btn-danger btnEliminar" data-id="' + data +
                             '"><i class="bi bi-trash3-fill"></i></button>';
                     }
